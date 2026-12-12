@@ -1,0 +1,1422 @@
+<!doctype html><html lang="id"><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
+<title>Lab Priority Scheduling</title>
+<meta name="claude:search" content="Media pembelajaran interaktif berbahasa Indonesia tentang Priority Scheduling Preemptive untuk mata kuliah Sistem Operasi. Berisi simulator langkah demi langkah dengan Gantt chart, mode menjadi scheduler, perbandingan preemptive dan non-preemptive, latihan hitung CT TAT WT RT, demo starvation dan aging, serta kuis. Tampilannya seperti lembar diagram waktu di laboratorium.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Konsep tata letak: lembar diagram waktu di meja laboratorium. Garis waktu adalah elemen utama; warna proses tetap di seluruh halaman; merah hanya untuk proses yang disela. */
+:root{
+  --bg:#F6F8FA; --surface:#FFFFFF; --surface2:#EDF1F5; --ink:#14181F; --muted:#4F5A6B; --line:#D3DAE3; --grid:#E4E9F0;
+  --btn:#14181F; --btn-ink:#FFFFFF; --signal:#D42A18; --ok:#17713F; --bad:#B3261E; --focus:#1F5FBF; --okbg:#E3F3EA; --badbg:#FBE7E5; --sigbg:#FDECE9;
+  --p1:#3E6BAF; --p2:#26796D; --p3:#A5651A; --p4:#8059A3; --p5:#46794A; --p6:#B9485A; --p7:#5B6472; --p8:#7E5A3F; --idle:#C5CDD8;
+  --sans:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --mono:'IBM Plex Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0E1218; --surface:#161B23; --surface2:#1D242E; --ink:#E7ECF3; --muted:#A2ADBD; --line:#2C3541; --grid:#222A35;
+  --btn:#E7ECF3; --btn-ink:#0E1218; --signal:#FF6B57; --ok:#4CC38A; --bad:#FF8A80; --focus:#7AB0FF; --okbg:#12301F; --badbg:#3A1A18; --sigbg:#3A1E1A; --idle:#3A4452; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0E1218; --surface:#161B23; --surface2:#1D242E; --ink:#E7ECF3; --muted:#A2ADBD; --line:#2C3541; --grid:#222A35;
+  --btn:#E7ECF3; --btn-ink:#0E1218; --signal:#FF6B57; --ok:#4CC38A; --bad:#FF8A80; --focus:#7AB0FF; --okbg:#12301F; --badbg:#3A1A18; --sigbg:#3A1E1A; --idle:#3A4452; color-scheme:dark}
+
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.65 var(--sans);
+  padding:0;-webkit-text-size-adjust:100%}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--bg)}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
+h1,h2,h3,h4{font-weight:600;line-height:1.2;margin:0;text-wrap:balance;letter-spacing:-.015em}
+h1{font-size:clamp(2.1rem,5.4vw,3.4rem);letter-spacing:-.03em}
+h2{font-size:clamp(1.5rem,3vw,1.95rem)}
+h3{font-size:1.1rem;letter-spacing:-.005em}
+p{margin:0}
+a{color:inherit}
+code,.mono{font-family:var(--mono)}
+.wrap{max-width:1120px;margin:0 auto}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.eyebrow{font:500 .72rem/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:2px}
+
+/* app shell */
+.app{display:grid;grid-template-columns:262px minmax(0,1fr);gap:20px;max-width:1480px;margin:0 auto;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px 48px;align-items:start}
+.side{position:sticky;top:16px;max-height:calc(100dvh - 32px);display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.side-brand{display:flex;align-items:center;gap:12px;padding:18px 18px 14px;text-decoration:none;border-bottom:1px solid var(--line)}
+.logo{display:grid;gap:3px;width:30px;flex:none}
+.logo i{display:block;height:7px;border-radius:1px}
+.logo i:nth-child(1){background:var(--p1);width:46%}
+.logo i:nth-child(2){background:var(--p2);width:62%;margin-left:30%}
+.logo i:nth-child(3){background:var(--p3);width:70%;margin-left:30%}
+.side-brand b{display:block;font:600 .98rem/1.1 var(--sans);letter-spacing:-.01em}
+.side-brand small{display:block;font:400 .72rem/1.3 var(--mono);color:var(--muted);margin-top:3px}
+.side-nav{flex:1;overflow-y:auto;padding:10px 10px 6px;display:flex;flex-direction:column;gap:2px}
+.grp{font:500 .66rem/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);padding:14px 10px 6px}
+.ni{display:flex;align-items:center;gap:11px;padding:9px 10px;border-radius:5px;color:var(--muted);text-decoration:none;font-weight:500;font-size:.92rem;line-height:1.25}
+.ni svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ni:hover{background:var(--surface2);color:var(--ink)}
+.ni[aria-current="page"]{background:var(--surface2);color:var(--ink);box-shadow:inset 3px 0 0 var(--ink)}
+.side-foot{padding:14px 18px 16px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.side-foot small{font:400 .72rem/1.4 var(--mono);color:var(--muted)}
+.mainc{min-width:0}
+.topbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;display:flex;align-items:center;gap:12px;height:54px;background:var(--bg);border-bottom:1px solid var(--line);margin-bottom:26px}
+.crumb{font-size:.88rem;display:flex;gap:8px;align-items:center;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crumb .muted{font-family:var(--mono);font-size:.74rem;letter-spacing:.06em;text-transform:uppercase}
+.crumb b{font-weight:600}
+.theme-btn{margin-left:auto;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;flex-shrink:0}
+.theme-btn svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.icon-btn.menu-btn{display:none}
+.scrim{display:none}
+.view{max-width:1000px}
+.view:focus{outline:none}
+.pager{display:flex;justify-content:space-between;gap:12px;margin-top:44px;padding-top:20px;border-top:1px solid var(--line);flex-wrap:wrap}
+.pager a{display:flex;flex-direction:column;gap:4px;text-decoration:none;border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:12px 16px;min-width:180px}
+.pager a:hover{border-color:var(--ink)}
+.pager a small{font:500 .66rem/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.pager a b{font-weight:600}
+.pager a.nx{margin-left:auto;text-align:right}
+@media (max-width:900px){
+  .app{grid-template-columns:minmax(0,1fr);gap:0}
+  .side{position:fixed;left:0;top:0;bottom:0;max-height:none;width:min(86vw,300px);z-index:60;border-radius:0 8px 8px 0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);transform:translateX(-105%);transition:transform .22s ease;visibility:hidden}
+  .side.open{transform:none;visibility:visible}
+  .scrim.open{display:block;position:fixed;inset:0;background:rgba(10,14,20,.5);z-index:50}
+  .icon-btn.menu-btn{display:grid}
+}
+@media (max-width:640px){
+  .app{padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px));padding-block:10px 36px}
+  .topbar{margin-bottom:18px;gap:8px}
+  .theme-prefix{display:none}
+  .panel,.bench-diagram{padding:14px}
+  .bench-procs{padding:12px}
+  .kpi{padding:11px 12px}
+  .kpi-val{font-size:1.25rem}
+  .dash-head{padding-bottom:16px;margin-bottom:18px;gap:14px}
+  .seg{max-width:100%;overflow-x:auto}
+  .seg button{padding:7px 10px;font-size:.82rem;white-space:nowrap}
+  .edtable input{width:56px}
+  .edtable th,.edtable td{padding:5px 6px}
+  .pager a{flex:1 1 135px;min-width:0;padding:10px 12px}
+  #labToCmp{margin-left:0!important}
+}
+@media (max-width:520px){
+  #crGroup,#crSep{display:none}
+}
+
+/* sections */
+.sec-head{display:flex;flex-direction:column;gap:10px;margin-bottom:28px;max-width:70ch}
+.sec-head p{color:var(--muted)}
+.lead{font-size:1.1rem;color:var(--muted);max-width:62ch}
+.prose{max-width:66ch}
+.prose p+p{margin-top:14px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:20px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+@media (max-width:800px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.stack{display:flex;flex-direction:column;gap:16px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.muted{color:var(--muted)}
+.small{font-size:.86rem}
+
+/* buttons */
+button,select,input{font:inherit;color:inherit}
+.btn{appearance:none;border:1px solid var(--btn);background:var(--btn);color:var(--btn-ink);padding:9px 16px;border-radius:3px;cursor:pointer;font-weight:500;font-size:.92rem;line-height:1.2;text-decoration:none}
+.btn:hover{opacity:.88}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn.ghost:hover{border-color:var(--ink);opacity:1}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.sm{padding:6px 11px;font-size:.84rem}
+.icon-btn{appearance:none;display:grid;place-items:center;width:38px;height:38px;border:1px solid var(--line);background:var(--surface);border-radius:3px;cursor:pointer;color:var(--ink)}
+.icon-btn:hover{border-color:var(--ink)}
+.icon-btn.main{background:var(--btn);color:var(--btn-ink);border-color:var(--btn);width:46px}
+.icon-btn svg{width:16px;height:16px;fill:currentColor}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:3px;overflow:hidden;background:var(--surface)}
+.seg button{appearance:none;border:0;background:transparent;padding:8px 13px;cursor:pointer;font-size:.88rem;font-weight:500;color:var(--muted);border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--btn);color:var(--btn-ink)}
+select,input[type=number]{background:var(--surface);border:1px solid var(--line);border-radius:3px;padding:7px 9px}
+input[type=range]{width:100%;accent-color:var(--ink)}
+label.chk{display:inline-flex;gap:8px;align-items:center;font-size:.9rem;cursor:pointer}
+
+/* dashboard / beranda */
+.dash-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:18px 24px;padding-bottom:22px;border-bottom:1px solid var(--line);margin-bottom:24px}
+.dash-title{display:flex;flex-direction:column;gap:10px;max-width:62ch}
+.dash-kicker{font:500 .82rem/1.2 var(--sans);color:var(--muted)}
+.dash-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+
+.bench{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:18px;align-items:stretch;margin-bottom:32px}
+@media (max-width:920px){.bench{grid-template-columns:minmax(0,1fr)}}
+
+.bench-diagram{display:flex;flex-direction:column;gap:14px;padding:20px}
+.bench-bar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
+.bench-title{font:600 .95rem/1.2 var(--sans);color:var(--ink)}
+.bench-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bench-scrubber{display:flex;align-items:center;gap:10px}
+.bench-scrubber input[type="range"]{flex:1}
+.bench-status{display:flex;flex-direction:column;gap:8px;margin-top:auto}
+.bench-chips{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;font-size:.86rem;color:var(--muted)}
+.bench-chips b{color:var(--ink);font-weight:600}
+.bench-readout{padding:11px 14px;border-left:3px solid var(--ink);background:var(--surface2);border-radius:0 3px 3px 0;font-size:.92rem;min-height:3.6em}
+.bench-readout.pre{border-left-color:var(--signal);background:var(--sigbg)}
+
+.bench-telemetry{display:flex;flex-direction:column;padding:0;overflow:hidden}
+.kpis{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line)}
+.kpi{padding:14px 16px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
+.kpi:nth-child(2n){border-right:0}
+.kpi:nth-child(n+3){border-bottom:0}
+.kpi-label{font:500 .78rem/1.2 var(--sans);color:var(--muted)}
+.kpi-val{font:600 1.45rem/1.1 var(--mono);font-variant-numeric:tabular-nums;color:var(--ink)}
+.kpi-sub{font:400 .74rem/1.3 var(--mono);color:var(--muted)}
+.bench-procs{padding:14px 16px;display:flex;flex-direction:column;gap:10px;flex:1}
+.bench-procs-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.bench-procs table th,.bench-procs table td{padding:5px 8px;font-size:.8rem}
+.bench-procs tr.is-active td{background:var(--surface2);font-weight:600}
+.bench-procs tr.is-active td:first-child{box-shadow:inset 3px 0 0 var(--ink)}
+.bench-procs .tablewrap{border:1px solid var(--line)}
+.bench-rule{font-size:.8rem;color:var(--muted);line-height:1.45}
+
+.dir-section{margin-top:8px}
+.dir-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:14px}
+.dir-head h2{font-size:1.25rem}
+.dir-groups{display:grid;grid-template-columns:1fr 1fr;gap:18px 24px;align-items:start}
+@media (max-width:760px){.dir-groups{grid-template-columns:1fr}}
+.dir-group{background:var(--surface);border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.dir-group-title{padding:10px 16px;background:var(--surface2);border-bottom:1px solid var(--line);font:600 .84rem/1.2 var(--sans);color:var(--ink)}
+.dir-list{display:flex;flex-direction:column}
+.dir-item{display:grid;grid-template-columns:20px minmax(0,1fr);gap:12px;align-items:start;padding:12px 16px;text-decoration:none;border-bottom:1px solid var(--grid);transition:background-color .12s ease}
+.dir-item:last-child{border-bottom:0}
+.dir-item:hover{background:var(--surface2)}
+.dir-item svg{width:18px;height:18px;margin-top:2px;fill:none;stroke:var(--muted);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.dir-item:hover svg{stroke:var(--ink)}
+.dir-item b{display:block;font:600 .94rem/1.3 var(--sans);color:var(--ink)}
+.dir-item span{display:block;font-size:.84rem;line-height:1.45;color:var(--muted);margin-top:2px}
+
+.dash-colophon{margin-top:26px;padding-top:16px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 18px;font-size:.82rem;color:var(--muted)}
+
+/* gantt */
+.gantt{position:relative;padding-top:6px}
+.gtrack{position:relative;height:46px;background:
+  repeating-linear-gradient(90deg,transparent 0,transparent calc(var(--u,5%) - 1px),var(--grid) calc(var(--u,5%) - 1px),var(--grid) var(--u,5%));
+  border:1px solid var(--line);border-radius:2px;background-color:var(--surface2)}
+.gblock{position:absolute;top:3px;bottom:3px;display:grid;place-items:center;color:#fff;font:600 .78rem/1 var(--mono);overflow:hidden;border:0;padding:0;border-radius:1px;min-width:2px;white-space:nowrap}
+button.gblock{cursor:pointer}
+button.gblock:hover{filter:brightness(1.12)}
+.gblock.idle{background:repeating-linear-gradient(45deg,var(--idle) 0 5px,transparent 5px 9px);color:var(--muted);border:1px dashed var(--muted)}
+.gblock.pre::after{content:"";position:absolute;right:0;top:0;bottom:0;width:3px;background:var(--signal)}
+.gcursor{position:absolute;top:-5px;bottom:-5px;width:2px;background:var(--ink);z-index:3;transition:left .18s linear;pointer-events:none}
+.gcursor::before{content:"";position:absolute;top:-2px;left:-4px;border:5px solid transparent;border-top:6px solid var(--ink);border-bottom:0}
+.gaxis{position:relative;height:22px;margin-top:4px}
+.gaxis span{position:absolute;top:0;transform:translateX(-50%);font:400 .7rem/1 var(--mono);color:var(--muted)}
+.gaxis span::before{content:"";position:absolute;left:50%;top:-5px;height:4px;width:1px;background:var(--muted)}
+.gaxis span.first{transform:translateX(0)} .gaxis span.last{transform:translateX(-100%)}
+.glabel{font:500 .72rem/1 var(--mono);color:var(--muted);letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px;display:flex;justify-content:space-between;gap:8px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.8rem;color:var(--muted);margin-top:8px}
+.legend i{display:inline-block;width:3px;height:12px;background:var(--signal);margin-right:6px;vertical-align:-2px}
+.gwrap{overflow-x:auto;padding-bottom:2px}
+
+/* process badge */
+.pb{display:inline-flex;align-items:center;gap:6px;font:600 .8rem/1 var(--mono);padding:5px 8px;border-radius:2px;color:#fff;white-space:nowrap}
+.pb.out{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.pb small{font:400 .72rem/1 var(--mono);opacity:.9}
+
+/* lab */
+.lab{outline:none}
+.lab:focus-visible{outline:2px solid var(--focus);outline-offset:6px}
+.labbar{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;margin-bottom:16px}
+.ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px}
+.ctl .slider{flex:1;min-width:150px}
+.tclock{font:600 1.5rem/1 var(--mono);min-width:5.5ch;text-align:right}
+.tclock small{font:400 .75rem/1 var(--mono);color:var(--muted)}
+.stagegrid{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:16px;margin-block:16px}
+@media (max-width:760px){.stagegrid{grid-template-columns:minmax(0,1fr)}}
+.cpu{border:1px solid var(--line);background:var(--surface);border-radius:4px;padding:14px;display:flex;flex-direction:column;gap:10px;min-height:150px}
+.cpu .slot{flex:1;display:grid;place-items:center;border:1px dashed var(--line);border-radius:3px;min-height:76px;padding:8px}
+.cpu .big{font:600 1.7rem/1 var(--mono);color:#fff;padding:12px 20px;border-radius:3px;text-align:center}
+.cpu .big small{display:block;font:400 .72rem/1.4 var(--mono);margin-top:6px;opacity:.92}
+.cpu.idle .slot{background:repeating-linear-gradient(45deg,var(--grid) 0 6px,transparent 6px 12px)}
+.queue{border:1px solid var(--line);background:var(--surface);border-radius:4px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.qlist{display:flex;flex-wrap:wrap;gap:8px;min-height:42px;align-items:center}
+.qchip{display:flex;flex-direction:column;gap:3px;border:1px solid var(--line);border-left-width:5px;border-radius:2px;padding:6px 10px;font:500 .8rem/1.2 var(--mono);background:var(--surface)}
+.qchip small{color:var(--muted);font-size:.7rem;font-weight:400}
+.qempty{color:var(--muted);font-size:.85rem}
+.why{border-left:3px solid var(--ink);background:var(--surface);border-radius:0 4px 4px 0;padding:12px 16px;margin-top:4px}
+.why.pre{border-left-color:var(--signal);background:var(--sigbg)}
+.why .eyebrow{margin-bottom:6px}
+.log{max-height:170px;overflow:auto;margin:10px 0 0;padding:0;list-style:none;border:1px solid var(--line);border-radius:3px;background:var(--surface)}
+.log li{border-bottom:1px solid var(--grid)}
+.log li:last-child{border-bottom:0}
+.log button{appearance:none;width:100%;text-align:left;border:0;background:transparent;padding:7px 12px;cursor:pointer;font-size:.84rem;line-height:1.45;display:block}
+.log button:hover{background:var(--surface2)}
+.log li.cur button{background:var(--surface2);font-weight:500}
+.log li.p button{border-left:3px solid var(--signal)}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:4px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:.88rem}
+th,td{padding:8px 11px;text-align:left;border-bottom:1px solid var(--grid);white-space:nowrap}
+th{font:500 .7rem/1.2 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);background:var(--surface2);border-bottom:1px solid var(--line)}
+tr:last-child td{border-bottom:0}
+td.n{font-family:var(--mono);font-variant-numeric:tabular-nums;text-align:right}
+th.n{text-align:right}
+td.dim{color:var(--muted)}
+tr.avg td{font-weight:600;background:var(--surface2)}
+.stat{display:inline-block;font:500 .72rem/1 var(--mono);padding:4px 7px;border-radius:2px;border:1px solid var(--line);color:var(--muted)}
+.stat.run{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.stat.wait{color:var(--ink);border-color:var(--ink)}
+.stat.done{color:var(--ok);border-color:var(--ok)}
+.bar{width:90px;height:8px;background:var(--grid);border-radius:1px;overflow:hidden;display:inline-block;vertical-align:middle;margin-right:6px}
+.bar i{display:block;height:100%}
+details.edit{margin-bottom:16px;border:1px solid var(--line);border-radius:4px;background:var(--surface)}
+details.edit summary{cursor:pointer;padding:12px 16px;font-weight:500;font-size:.92rem}
+details.edit .in{padding:4px 16px 16px}
+.edtable input{width:72px}
+.edtable td{padding:5px 8px}
+.msg{font-size:.86rem;min-height:1.3em}
+.msg.err{color:var(--bad)}
+.kbd{font:500 .72rem/1 var(--mono);border:1px solid var(--line);border-bottom-width:2px;border-radius:3px;padding:2px 5px;background:var(--surface)}
+
+/* konsep */
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.tabs button{appearance:none;border:1px solid var(--line);background:var(--surface);padding:7px 12px;border-radius:3px;cursor:pointer;font-size:.86rem;font-weight:500;color:var(--muted)}
+.tabs button[aria-selected="true"]{background:var(--btn);color:var(--btn-ink);border-color:var(--btn)}
+.steps{list-style:none;margin:0;padding:0;counter-reset:s;display:flex;flex-direction:column;gap:0}
+.steps li{counter-increment:s;display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.steps li:last-child{border-bottom:0}
+.steps li::before{content:counter(s);font:600 .85rem/1 var(--mono);display:grid;place-items:center;width:28px;height:28px;border:1px solid var(--ink);border-radius:50%}
+.steps b{font-weight:600}
+.rule{display:inline-block;font:500 .76rem/1.3 var(--mono);background:var(--surface2);border:1px solid var(--line);padding:3px 7px;border-radius:2px}
+.callout{border-left:3px solid var(--signal);background:var(--sigbg);padding:12px 16px;border-radius:0 4px 4px 0}
+
+/* rumus */
+.tlbox{position:relative;height:160px;margin:8px 0 8px}
+.tlbox .base{position:absolute;left:0;right:0;top:78px;height:30px;background:var(--surface2);border:1px solid var(--line)}
+.tlbox .ex{position:absolute;top:78px;height:30px;display:grid;place-items:center;color:#fff;font:600 .72rem/1 var(--mono)}
+.tlbox .wt{position:absolute;top:78px;height:30px;background:repeating-linear-gradient(45deg,var(--idle) 0 4px,transparent 4px 8px);border:1px dashed var(--muted)}
+.tlbox .wt.hl{background:repeating-linear-gradient(45deg,var(--signal) 0 4px,transparent 4px 8px);border-color:var(--signal)}
+.tlbox .mk{position:absolute;top:70px;width:0;height:46px;border-left:2px solid var(--ink)}
+.tlbox .mk span{position:absolute;top:-18px;left:-1px;transform:translateX(-50%);font:600 .72rem/1 var(--mono);white-space:nowrap}
+.tlbox .mk.hl{border-color:var(--signal)}
+.tlbox .mk.hl span{color:var(--signal)}
+.tlbox .br{position:absolute;height:10px;border:2px solid var(--ink);border-bottom:0;top:46px}
+.tlbox .br.hl{border-color:var(--signal)}
+.tlbox .brl{position:absolute;top:24px;font:600 .74rem/1 var(--mono);transform:translateX(-50%);white-space:nowrap;color:var(--signal)}
+.tlbox .tk{position:absolute;top:114px;font:400 .68rem/1 var(--mono);color:var(--muted);transform:translateX(-50%)}
+.formula{font:500 1rem/1.6 var(--mono);background:var(--surface2);border-radius:3px;padding:12px 14px;margin-top:10px}
+
+/* skema IGD */
+.pasien{font-size:.92rem}
+
+/* scheduler game */
+.game .cands{display:flex;flex-wrap:wrap;gap:10px;margin-block:14px}
+.cand{appearance:none;cursor:pointer;display:flex;flex-direction:column;gap:5px;text-align:left;padding:11px 15px;border:1px solid var(--line);border-left-width:6px;border-radius:3px;background:var(--surface);font:500 .92rem/1.2 var(--mono);min-width:112px}
+.cand small{font:400 .74rem/1.2 var(--mono);color:var(--muted)}
+.cand:hover:not(:disabled){border-color:var(--ink)}
+.cand.ok{background:var(--okbg);border-color:var(--ok)}
+.cand.bad{background:var(--badbg);border-color:var(--bad)}
+.cand:disabled{cursor:default}
+.fb{padding:12px 16px;border-radius:3px;font-size:.95rem;border:1px solid var(--line);background:var(--surface)}
+.fb.ok{background:var(--okbg);border-color:var(--ok)}
+.fb.bad{background:var(--badbg);border-color:var(--bad)}
+.prog{height:4px;background:var(--grid);border-radius:2px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--ink);transition:width .25s}
+.scorebox{font:600 2.2rem/1 var(--mono)}
+
+/* latihan */
+.ans input{width:64px;text-align:right;font-family:var(--mono)}
+.ans input.ok{border-color:var(--ok);background:var(--okbg)}
+.ans input.bad{border-color:var(--bad);background:var(--badbg)}
+.fix{font:400 .8rem/1.5 var(--mono);color:var(--bad);margin:6px 0 0;padding:0;list-style:none}
+
+/* kuis */
+.qopt{appearance:none;display:block;width:100%;text-align:left;padding:12px 14px;border:1px solid var(--line);background:var(--surface);border-radius:3px;cursor:pointer;margin-top:8px;font-size:.96rem}
+.qopt:hover:not(:disabled){border-color:var(--ink)}
+.qopt.ok{background:var(--okbg);border-color:var(--ok)}
+.qopt.bad{background:var(--badbg);border-color:var(--bad)}
+.qopt:disabled{cursor:default}
+.qtext{font-size:1.08rem;font-weight:500;margin-block:10px 4px;max-width:62ch}
+
+/* penutup */
+.refs{padding-left:1.2em;margin:0}
+.refs li{margin-bottom:8px}
+.team{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0;border:1px solid var(--line);border-radius:4px;background:var(--surface)}
+.team div{padding:14px 18px;border-right:1px solid var(--line)}
+.team div:last-child{border-right:0}
+.team b{display:block;font-weight:600}
+.team span{font:400 .82rem/1.4 var(--mono);color:var(--muted)}
+@media (max-width:640px){.team div{border-right:0;border-bottom:1px solid var(--line)}.team div:last-child{border-bottom:0}}
+footer{margin-top:64px;padding-top:20px;border-top:1px solid var(--line);font-size:.85rem;color:var(--muted)}
+.table-note{font-size:.84rem;color:var(--muted);margin-top:8px}
+.diff-lo{color:var(--ok);font-weight:600} .diff-hi{color:var(--bad);font-weight:600}
+@media print{
+  :root,:root[data-theme="dark"]{--bg:#fff;--surface:#fff;--surface2:#f4f4f4;--ink:#000;--muted:#333;--line:#bbb;--grid:#ddd;--btn:#000;--btn-ink:#fff;color-scheme:light}
+  body::before,.side,.topbar,.scrim,.pager,details.edit,.ctl,.kbd,.dash-actions,.bench-controls,.bench-scrubber,#dashOpenInLab,#labToCmp,.btn:not(.gblock){display:none!important}
+  .app{display:block;padding:0}
+  .view{max-width:none}
+  .panel,.tablewrap{break-inside:avoid}
+  .gwrap{overflow:visible}
+  .gblock{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head><body>
+
+<div class="app">
+<aside class="side" id="side" aria-label="Menu utama">
+  <a class="side-brand" href="#beranda"><span class="logo" aria-hidden="true"><i></i><i></i><i></i></span><span><b>Priority Lab</b><small>Scheduling Preemptive</small></span></a>
+  <nav class="side-nav" id="nav" aria-label="Halaman"></nav>
+  <div class="side-foot"><small>Kelompok 7 · UNIMED 2026</small></div>
+</aside>
+<div class="scrim" id="scrim"></div>
+<div class="mainc">
+<div class="topbar"><button class="icon-btn menu-btn" id="menuBtn" aria-label="Buka menu" aria-controls="side" aria-expanded="false"><svg viewBox="0 0 16 16"><path d="M2 3h12v1.6H2zM2 7.2h12v1.6H2zM2 11.4h12V13H2z"/></svg></button>
+  <div class="crumb"><span class="muted" id="crGroup">Beranda</span><span class="muted" id="crSep">/</span><b id="crTitle">Beranda</b></div>
+  <button type="button" class="btn sm ghost theme-btn" id="themeBtn" aria-label="Ganti tema terang atau gelap"></button></div>
+<main>
+
+<section class="view" id="v-beranda" data-view="beranda" hidden aria-labelledby="judul">
+  <div class="dash-head">
+    <div class="dash-title">
+      <p class="dash-kicker">Sistem Operasi — Penjadwalan CPU</p>
+      <h1 id="judul">Priority Scheduling Preemptive</h1>
+      <p class="lead">CPU langsung menyela proses berjalan ketika proses baru tiba dengan angka prioritas lebih kecil. Amati jejak waktunya per milidetik, putuskan sendiri, lalu hitung metriknya.</p>
+    </div>
+    <div class="dash-actions">
+      <a class="btn" href="#konsep">Mulai belajar</a>
+      <a class="btn ghost" href="#lab">Buka simulator</a>
+    </div>
+  </div>
+
+  <div class="bench">
+    <div class="panel bench-diagram" aria-label="Meja kerja diagram waktu langsung">
+      <div class="bench-bar">
+        <div>
+          <div class="bench-title" id="dashDiagramTitle">Diagram waktu — Soal 1 (Preemptive)</div>
+          <div class="small muted">Klik blok untuk melompat ke waktunya</div>
+        </div>
+        <div class="bench-controls">
+          <div class="seg" id="dashSoalSeg" role="group" aria-label="Pilih soal pratinjau">
+            <button type="button" data-dsoal="1" aria-pressed="true">Soal 1</button>
+            <button type="button" data-dsoal="2" aria-pressed="false">Soal 2</button>
+            <button type="button" data-dsoal="3" aria-pressed="false">Soal 3</button>
+            <button type="button" data-dsoal="4" aria-pressed="false">Soal 4</button>
+          </div>
+          <button type="button" class="btn sm ghost" id="dashPlayBtn">Jeda</button>
+        </div>
+      </div>
+
+      <div id="heroG" class="gwrap"></div>
+
+      <div class="bench-scrubber">
+        <input type="range" id="dashSlider" min="0" max="17" value="0" aria-label="Geser waktu diagram beranda">
+      </div>
+
+      <div class="bench-status">
+        <div class="bench-chips">
+          <span>Waktu: <b class="num" id="heroT">t = 0 ms</b></span>
+          <span>Di CPU: <b id="dashCpuNow">—</b></span>
+          <span>Antrean siap: <b id="dashQueueNow">kosong</b></span>
+        </div>
+        <div class="bench-readout" id="heroCapBox" aria-live="polite">
+          <span id="heroCap"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel bench-telemetry" aria-label="Ringkasan hasil dan daftar proses">
+      <div class="kpis" id="dashKpis"></div>
+      <div class="bench-procs">
+        <div class="bench-procs-head">
+          <span class="bench-title" style="font-size:.88rem">Daftar proses</span>
+          <button type="button" class="btn sm ghost" id="dashOpenInLab">Buka di simulator</button>
+        </div>
+        <div class="tablewrap" id="dashProcTbl"></div>
+        <p class="bench-rule">Aturan inti: angka prioritas lebih kecil berarti lebih penting (0 tertinggi). Prioritas sama tidak menyela.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="dir-section">
+    <div class="dir-head">
+      <h2>Peta materi dan latihan</h2>
+      <span class="small muted">Pilih bagian sesuai kebutuhan belajar</span>
+    </div>
+    <div class="dir-groups" id="mods"></div>
+  </div>
+
+  <div class="dash-colophon">
+    <span>Kelompok 7 — Ilmu Komputer, FMIPA, Universitas Negeri Medan 2026</span>
+    <span>Dosen pengampu: Dr. Zulfahmi Indra, S.Si., M.Cs.</span>
+  </div>
+</section>
+
+<section class="view" id="v-konsep" data-view="konsep" hidden aria-labelledby="h-konsep">
+  <div class="sec-head"><p class="eyebrow">Belajar</p><h2 id="h-konsep">Mengapa proses perlu diprioritaskan?</h2>
+    <p>Beberapa proses sering menunggu CPU bersamaan. Penjadwal menentukan yang mendapat giliran, dan pilihannya memengaruhi seberapa lama proses lain menunggu.</p></div>
+  <div class="grid2">
+    <div class="stack">
+      <div class="prose"><p>Pada priority scheduling, tiap proses membawa <b>angka prioritas</b>. Di materi ini angka kecil berarti prioritas tinggi, jadi 0 adalah yang paling penting.</p>
+      <p>Perbedaan preemptive dan non-preemptive muncul saat proses baru dengan prioritas lebih tinggi tiba ketika CPU sedang dipakai. Bayangkan IGD rumah sakit: dokter sedang menangani pasien luka ringan, lalu datang pasien serangan jantung.</p></div>
+      <div class="panel pasien">
+        <div class="row" style="justify-content:space-between;margin-bottom:12px"><span class="eyebrow">Skenario IGD</span>
+          <div class="seg" role="group" aria-label="Jenis penjadwalan IGD"><button id="igdN" aria-pressed="false">Non-preemptive</button><button id="igdP" aria-pressed="true">Preemptive</button></div></div>
+        <p class="small muted" style="margin-bottom:10px">Pasien A (luka ringan, prioritas 3, butuh 5 menit) tiba pada menit 0. Pasien B (serangan jantung, prioritas 0, butuh 2 menit) tiba pada menit 1.</p>
+        <div id="igdG" class="gwrap"></div>
+        <p id="igdT" style="margin-top:12px"></p>
+      </div>
+    </div>
+    <div class="stack">
+      <div role="tablist" class="tabs" aria-label="Istilah penting" id="gloTabs"></div>
+      <div class="panel" id="gloBody" role="tabpanel" style="min-height:150px"></div>
+      <div class="callout small"><b>Satu hal yang sering salah.</b> Prioritas yang sama tidak menyela. Proses yang sedang berjalan tetap berjalan, dan antrean dilayani menurut waktu tiba.</div>
+    </div>
+  </div>
+
+  <div class="grid2" style="margin-top:36px">
+    <div class="stack">
+      <h3>Alur keputusan setiap 1 ms</h3>
+      <p class="muted">Penjadwal mengulangi lima langkah ini pada setiap satuan waktu. Simulator di bawah mengikuti urutan yang sama.</p>
+    </div>
+    <ol class="steps">
+      <li><div><b>Terima proses yang tiba.</b> Proses dengan AT sama dengan waktu sekarang masuk ke ready queue.</div></li>
+      <li><div><b>Cari prioritas terkecil</b> di antara proses yang sudah tiba dan belum selesai. Jika seri: <span class="rule">AT lebih awal</span> lalu <span class="rule">nomor proses terkecil</span>.</div></li>
+      <li><div><b>Bandingkan dengan proses di CPU.</b> Hanya angka yang <i>lebih kecil</i> yang menyela. Sama atau lebih besar: proses lama lanjut.</div></li>
+      <li><div><b>Jalankan 1 ms.</b> Sisa BT proses itu berkurang satu. Jika tidak ada proses siap, CPU idle.</div></li>
+      <li><div><b>Cek selesai.</b> Sisa BT 0 berarti CT dicatat. Proses yang disela kembali ke antrean membawa sisanya.</div></li>
+    </ol>
+  </div>
+</section>
+
+<section class="view" id="v-rumus" data-view="rumus" hidden aria-labelledby="h-rumus">
+  <div class="sec-head"><p class="eyebrow">Belajar</p><h2 id="h-rumus">CT, TAT, WT, dan RT pada garis waktu</h2>
+    <p>Pilih proses dari Soal 1 (preemptive), lalu pilih ukuran yang ingin kamu lihat. Bagian yang bersangkutan akan menyala merah pada garis waktu.</p></div>
+  <div class="panel">
+    <div class="row" style="justify-content:space-between">
+      <div class="seg" id="rmProc" role="group" aria-label="Pilih proses"></div>
+      <div class="seg" id="rmMet" role="group" aria-label="Pilih ukuran"></div>
+    </div>
+    <div class="tlbox gwrap" id="rmBox" aria-hidden="true"></div>
+    <div class="formula" id="rmFormula"></div>
+    <p class="table-note" id="rmNote"></p>
+  </div>
+</section>
+
+<section class="view" id="v-lab" data-view="lab" hidden aria-labelledby="h-lab">
+  <div class="sec-head"><p class="eyebrow">Praktik</p><h2 id="h-lab">Jalankan penjadwal, satu milidetik sekali</h2>
+    <p>Putar otomatis atau maju manual. Baca kotak "Mengapa?" untuk setiap keputusan. Klik blok di Gantt chart untuk kembali ke saat itu.</p></div>
+  <div class="lab" id="labBox" tabindex="0" aria-label="Area simulasi. Spasi untuk putar atau jeda, panah kiri dan kanan untuk mundur atau maju satu milidetik.">
+    <details class="edit" id="edBox" open><summary>Isi data sendiri</summary><div class="in">
+      <p class="small muted" style="margin-bottom:10px">3 sampai 8 proses. AT 0–50, BT 1–20, prioritas 0–10 (0 tertinggi).</p>
+      <div class="tablewrap"><table class="edtable" id="edTable"></table></div>
+      <div class="row" style="margin-top:12px"><button class="btn sm ghost" id="edAdd">Tambah proses</button><button class="btn sm ghost" id="edRand">Acak data</button><button class="btn sm" id="edApply">Jalankan data ini</button></div>
+      <p class="msg" id="edMsg" role="status"></p></div></details>
+    <div class="labbar">
+      <label>Data: <select id="labSoal" aria-label="Pilih soal"><option value="1">Soal 1</option><option value="2">Soal 2</option><option value="3">Soal 3</option><option value="4">Soal 4</option><option value="c">Data sendiri</option></select></label>
+      <div class="seg" role="group" aria-label="Jenis"><button id="labPre" aria-pressed="true">Preemptive</button><button id="labNon" aria-pressed="false">Non-preemptive</button></div>
+      <label class="chk"><input type="checkbox" id="labAging"> Aging (opsional)</label>
+      <button type="button" class="btn sm ghost" id="labToCmp" style="margin-left:auto">Bandingkan data ini</button>
+    </div>
+    <div class="panel">
+      <div class="ctl" style="margin-top:0">
+        <button class="icon-btn" id="bReset" aria-label="Ke awal" title="Ke awal"><svg viewBox="0 0 16 16"><path d="M3 2h2v12H3zM6 8l8-6v12z"/></svg></button>
+        <button class="icon-btn" id="bBack" aria-label="Mundur 1 ms" title="Mundur 1 ms"><svg viewBox="0 0 16 16"><path d="M13 2v12L5 8z"/></svg></button>
+        <button class="icon-btn main" id="bPlay" aria-label="Putar"><svg viewBox="0 0 16 16" id="icPlay"><path d="M4 2l10 6-10 6z"/></svg></button>
+        <button class="icon-btn" id="bFwd" aria-label="Maju 1 ms" title="Maju 1 ms"><svg viewBox="0 0 16 16"><path d="M3 2v12l8-6z"/><path d="M12 2h2v12h-2z"/></svg></button>
+        <button class="icon-btn" id="bEnd" aria-label="Ke akhir" title="Ke akhir"><svg viewBox="0 0 16 16"><path d="M11 2h2v12h-2zM10 8L2 2v12z"/></svg></button>
+        <label class="small muted">Kecepatan <select id="bSpeed"><option value="1100">0,5×</option><option value="650" selected>1×</option><option value="320">2×</option><option value="150">4×</option></select></label>
+        <div class="tclock" style="margin-left:auto"><small>t =</small> <span id="tNow">0</span></div>
+      </div>
+      <div class="ctl"><input class="slider" type="range" id="tSlider" min="0" max="10" value="0" aria-label="Geser waktu"></div>
+    </div>
+    <div class="stagegrid">
+      <div class="cpu" id="cpuBox"><span class="eyebrow">CPU</span><div class="slot" id="cpuSlot"></div></div>
+      <div class="queue"><span class="eyebrow">Ready queue (terurut: berikutnya di kiri)</span><div class="qlist" id="qList"></div>
+        <span class="eyebrow" style="margin-top:4px">Belum tiba</span><div class="qlist" id="nList"></div></div>
+    </div>
+    <div class="panel" style="margin-bottom:14px">
+      <div class="glabel"><span>Gantt chart</span><span class="legend" style="margin:0"><span><i></i>proses disela</span></span></div>
+      <div id="labG" class="gwrap"></div>
+    </div>
+    <div class="why" id="why"><div class="eyebrow">Mengapa?</div><div id="whyTxt"></div></div>
+    <ul class="log" id="labLog" aria-label="Catatan keputusan"></ul>
+    <div class="tablewrap" style="margin-top:16px"><table id="labTable"></table></div>
+    <p class="table-note" id="labNote"></p>
+    <p class="small muted" style="margin-top:12px">Pintasan: fokus di area ini, lalu <span class="kbd">Spasi</span> putar/jeda, <span class="kbd">←</span> <span class="kbd">→</span> mundur/maju 1 ms.</p>
+  </div>
+</section>
+
+<section class="view game" id="v-game" data-view="game" hidden aria-labelledby="h-game">
+  <div class="sec-head"><p class="eyebrow">Praktik</p><h2 id="h-game">Kamu jadi scheduler</h2>
+    <p>Setiap kali ada proses tiba atau CPU kosong, tentukan proses yang harus berjalan. Setelah menjawab, kamu melihat alasannya. Memakai petunjuk membuat skor jawaban benar menjadi setengah.</p></div>
+  <div class="panel" id="gameBox"></div>
+</section>
+
+<section class="view" id="v-banding" data-view="banding" hidden aria-labelledby="h-banding">
+  <div class="sec-head"><p class="eyebrow">Analisis</p><h2 id="h-banding">Preemptive atau non-preemptive?</h2>
+    <p>Data yang sama dijalankan dengan dua cara, dengan sumbu waktu yang sama. Perhatikan siapa yang menunggu lebih lama dan siapa yang lebih cepat dilayani.</p></div>
+  <div class="panel stack">
+    <details class="edit" id="cmBox" open style="margin:0"><summary>Isi data sendiri</summary><div class="in">
+      <p class="small muted" style="margin-bottom:10px">3 sampai 8 proses. AT 0–50, BT 1–20, prioritas 0–10 (0 tertinggi). Memilih soal di bawah akan mengisi tabel ini.</p>
+      <div class="tablewrap"><table class="edtable" id="cmTable"></table></div>
+      <div class="row" style="margin-top:12px"><button class="btn sm ghost" id="cmAdd">Tambah proses</button><button class="btn sm ghost" id="cmRand">Acak data</button><button class="btn sm" id="cmApply">Bandingkan data ini</button></div>
+      <p class="msg" id="cmMsg" role="status"></p></div></details>
+    <label>Data: <select id="cmpSoal"><option value="1">Soal 1</option><option value="2">Soal 2</option><option value="3" selected>Soal 3</option><option value="4">Soal 4</option><option value="c">Data sendiri</option></select></label>
+    <div><div class="glabel"><span>Preemptive</span></div><div id="cmpP" class="gwrap"></div></div>
+    <div><div class="glabel"><span>Non-preemptive</span></div><div id="cmpN" class="gwrap"></div></div>
+    <div class="legend"><span><i></i>proses disela</span></div>
+    <div class="tablewrap"><table id="cmpTable"></table></div>
+    <p id="cmpText"></p>
+  </div>
+</section>
+
+<section class="view" id="v-latihan" data-view="latihan" hidden aria-labelledby="h-latihan">
+  <div class="sec-head"><p class="eyebrow">Praktik</p><h2 id="h-latihan">Hitung sendiri dari Gantt chart</h2>
+    <p>Gantt chart priority preemptive sudah diberikan. Isi CT, TAT, WT, dan RT tiap proses, lalu periksa. Jawaban yang salah akan ditunjukkan rumusnya.</p></div>
+  <div class="panel stack">
+    <div class="row"><label>Soal: <select id="exSoal"><option value="1">Soal 1</option><option value="2">Soal 2</option><option value="3">Soal 3</option><option value="4">Soal 4</option><option value="r">Acak baru</option></select></label>
+      <button class="btn sm ghost" id="exNew">Soal acak lain</button></div>
+    <div id="exG" class="gwrap"></div>
+    <div class="tablewrap ans"><table id="exTable"></table></div>
+    <div class="row"><button class="btn" id="exCheck">Periksa jawaban</button><button class="btn ghost" id="exShow">Tampilkan jawaban</button><button class="btn ghost" id="exClear">Kosongkan</button></div>
+    <p class="msg" id="exMsg" role="status"></p><ul class="fix" id="exFix"></ul>
+  </div>
+</section>
+
+<section class="view" id="v-aging" data-view="aging" hidden aria-labelledby="h-aging">
+  <div class="sec-head"><p class="eyebrow">Analisis · pengayaan</p><h2 id="h-aging">Starvation dan aging</h2>
+    <p>Kelemahan priority scheduling: proses berprioritas rendah bisa tertunda lama jika proses berprioritas tinggi terus berdatangan. Aging mengatasinya dengan menaikkan prioritas proses yang menunggu.</p></div>
+  <div class="panel stack">
+    <div class="prose small muted">Aturan aging di sini: setiap proses menunggu 5 ms di ready queue, angka prioritasnya turun 1 (minimal 0). Data: P1 berprioritas 3, sementara P2–P8 terus datang dengan prioritas 1–2.</div>
+    <div><div class="glabel"><span>Tanpa aging</span></div><div id="agOff" class="gwrap"></div></div>
+    <div><div class="glabel"><span>Dengan aging</span></div><div id="agOn" class="gwrap"></div></div>
+    <p id="agText"></p>
+    <div class="row"><button class="btn sm" id="agLab">Buka data ini di simulator</button></div>
+  </div>
+</section>
+
+<section class="view" id="v-kuis" data-view="kuis" hidden aria-labelledby="h-kuis">
+  <div class="sec-head"><p class="eyebrow">Evaluasi</p><h2 id="h-kuis">Kuis 10 soal</h2>
+    <p>Lima soal konsep dan lima soal hitungan yang dibuat dari data Soal 1–4. Urutan dan soalnya acak setiap kali mulai.</p></div>
+  <div class="panel" id="quizBox"></div>
+</section>
+
+<section class="view" id="v-penutup" data-view="penutup" hidden aria-labelledby="h-penutup">
+  <div class="sec-head"><p class="eyebrow">Ringkasan</p><h2 id="h-penutup">Rangkuman</h2></div>
+  <div class="grid2">
+    <div class="stack">
+      <div class="prose"><p>Priority scheduling preemptive memilih proses berdasarkan angka prioritas pada setiap satuan waktu, dan menyela proses yang berjalan jika ada proses lebih penting yang tiba.</p></div>
+      <h3>Kelebihan</h3>
+      <ul class="prose" style="margin:0;padding-left:1.2em"><li>Proses penting segera dilayani, sehingga RT-nya kecil.</li><li>Cocok untuk sistem yang membedakan tingkat kepentingan proses.</li></ul>
+      <h3>Kekurangan</h3>
+      <ul class="prose" style="margin:0;padding-left:1.2em"><li>Proses berprioritas rendah bisa tertunda lama (starvation).</li><li>Penyelaan menambah pergantian proses, dan proses yang disela menunggu lebih lama.</li><li>Rata-rata WT tidak selalu lebih baik daripada non-preemptive.</li></ul>
+      <div class="callout small">Tidak ada algoritma yang selalu terbaik. Hasilnya bergantung pada kombinasi AT, BT, dan prioritas data yang dipakai.</div>
+    </div>
+    <div class="stack">
+      <h3>Referensi soal</h3>
+      <ol class="refs small">
+        <li>King Saud University, Department of Computer Science. (t.t.). <i>CSC227: Operating Systems – Tutorial No. 5.</i> (Soal 1)</li>
+        <li>Yashwantrao Chavan Maharashtra Open University (YCMOU). (t.t.). <i>Operating System</i>, bagian 4.12.5. (Soal 2, diadaptasi)</li>
+        <li>NRCM. (t.t.). <i>Operating System (23CS403), Unit II, Example 4 (Priority)</i>, hlm. 47. (Soal 3, diadaptasi)</li>
+        <li>Baskaran, K. (2017). Modified Round Robin Scheduling Algorithm by Dynamic Time Quantum. <i>IJCRT, 5</i>(4). (Soal 4, diadaptasi)</li>
+      </ol>
+      <p class="small muted">Arrival Time pada Soal 2–4 diubah untuk latihan, sehingga hasilnya dapat berbeda dari sumber.</p>
+    </div>
+  </div>
+  <h3 style="margin-top:36px;margin-bottom:14px">Kelompok 7</h3>
+  <div class="team"><div><b>Rizki Syahdani</b><span>4253250059</span></div><div><b>Selvira Triana</b><span>4252250004</span></div><div><b>Moudy Emellin</b><span>4253550033</span></div></div>
+  <footer>Dosen pengampu: Dr. Zulfahmi Indra, S.Si., M.Cs. · Program Studi Ilmu Komputer, Fakultas Matematika dan Ilmu Pengetahuan Alam, Universitas Negeri Medan · 2026</footer>
+</section>
+</main>
+</div>
+</div>
+<script>
+/* ===== Mesin penjadwalan: satu fungsi murni, semua tampilan membaca hasilnya ===== */
+function r2(x){return Math.round((x+Number.EPSILON)*100)/100}
+function fmt(x){return String(r2(x)).replace('.',',')}
+function jadwalkan(procs,opt){
+  opt=opt||{};
+  var pre=opt.preemptive!==false, aging=!!opt.aging, AGE=opt.ageEvery||5;
+  var n=procs.length;
+  var P=procs.map(function(p,i){return{i:i,id:p.id||('P'+(i+1)),at:p.at,bt:p.bt,pr:p.pr}});
+  var rem=P.map(function(p){return p.bt}), eff=P.map(function(p){return p.pr}), wait=P.map(function(){return 0});
+  var st=P.map(function(){return null}), ct=P.map(function(){return null});
+  var cmp=function(a,b){return eff[a]-eff[b]||P[a].at-P[b].at||a-b};
+  var tl=[], t=0, cur=null, done=0, justFin=null, prevIdle=false, guard=0;
+  while(done<n && guard++<2000){
+    var arrivals=P.filter(function(p){return p.at===t}).map(function(p){return p.i});
+    var ready=P.filter(function(p){return p.at<=t&&rem[p.i]>0}).map(function(p){return p.i}).sort(cmp);
+    var run=null,kind='idle',reason='',from=null;
+    var finTxt=justFin!==null?(P[justFin].id+' selesai pada t = '+t+'. '):'';
+    var listTxt=ready.map(function(i){return P[i].id+' ('+eff[i]+')'}).join(', ');
+    if(!ready.length){
+      kind='idle'; cur=null;
+      reason='t = '+t+': '+finTxt+'Belum ada proses yang siap, jadi CPU idle.';
+    } else {
+      var best=ready[0];
+      if(cur===null){
+        run=best; kind='pick';
+        var tie=ready.length>1&&eff[ready[1]]===eff[best];
+        reason='t = '+t+': '+finTxt+(ready.length===1?('Hanya '+P[best].id+' yang siap, ')+'jadi ':('Siap: '+listTxt+'. '))+
+          P[best].id+' (prioritas '+eff[best]+') dipilih'+(ready.length===1?'.':
+          (tie?' karena prioritasnya sama dengan '+P[ready[1]].id+' tetapi tiba lebih dulu (atau nomornya lebih kecil).':' karena angka prioritasnya paling kecil.'));
+      } else if(pre&&eff[best]<eff[cur]){
+        run=best; kind='preempt'; from=cur;
+        var isNew=arrivals.indexOf(best)>=0;
+        reason='t = '+t+': '+P[best].id+' (prioritas '+eff[best]+') '+(isNew?'tiba dan ':'kini lebih tinggi, ')+
+          'menyela '+P[cur].id+' (prioritas '+eff[cur]+'). Sisa '+P[cur].id+' = '+rem[cur]+' ms, kembali ke antrean.';
+      } else {
+        run=cur; kind='continue';
+        var arrTxt=arrivals.length?(arrivals.map(function(i){return P[i].id+' (prioritas '+eff[i]+')'}).join(', ')+' tiba, '):'';
+        if(!pre) reason='t = '+t+': '+arrTxt+'Non-preemptive, jadi '+P[cur].id+' diteruskan sampai selesai.';
+        else if(ready.length>1||arrivals.length){
+          reason='t = '+t+': '+arrTxt+(arrivals.length?'tetapi ':'')+'tidak ada yang berprioritas lebih kecil dari '+P[cur].id+' ('+eff[cur]+'). '+P[cur].id+' lanjut.';
+        } else reason='t = '+t+': '+P[cur].id+' lanjut berjalan (sisa '+rem[cur]+' ms).';
+      }
+    }
+    var decision=ready.length>0&&(t===0||arrivals.length>0||justFin!==null||prevIdle);
+    tl.push({t:t,run:run,kind:kind,reason:reason,from:from,arrivals:arrivals,decision:decision,
+      cands:ready.slice(),queue:ready.filter(function(i){return i!==run}),
+      rem:rem.slice(),eff:eff.slice(),prev:cur,finished:justFin});
+    // jalankan 1 ms
+    justFin=null; prevIdle=(run===null);
+    if(run!==null){
+      if(st[run]===null) st[run]=t;
+      rem[run]--; cur=run; wait[run]=0;
+      if(rem[run]===0){ct[run]=t+1;done++;cur=null;justFin=run}
+      if(aging){ready.forEach(function(i){ if(i!==run){wait[i]++; if(wait[i]>=AGE){eff[i]=Math.max(0,eff[i]-1);wait[i]=0}}})}
+    }
+    t++;
+  }
+  var T=t;
+  // segmen
+  var seg=[],s=0;
+  for(var k=1;k<=tl.length;k++){
+    if(k===tl.length||tl[k].run!==tl[s].run){
+      var rr=tl[s].run;
+      seg.push({i:rr,id:rr===null?'idle':P[rr].id,s:s,e:k,preempted:rr!==null&&ct[rr]>k});
+      s=k;
+    }
+  }
+  var res=P.map(function(p){var tat=ct[p.i]-p.at;return{i:p.i,id:p.id,at:p.at,bt:p.bt,pr:p.pr,st:st[p.i],ct:ct[p.i],tat:tat,wt:tat-p.bt,rt:st[p.i]-p.at}});
+  var avg={};['ct','tat','wt','rt'].forEach(function(k){avg[k]=r2(res.reduce(function(a,b){return a+b[k]},0)/n)});
+  var busy=tl.filter(function(x){return x.run!==null}).length;
+  var util=T?r2(busy/T*100):0;
+  return{P:P,tl:tl,T:T,busy:busy,util:util,segments:seg,res:res,avg:avg,preemptions:seg.filter(function(x){return x.preempted}).length,opt:{preemptive:pre,aging:aging}};
+}
+var SOAL={
+ 1:[[0,5,2],[1,2,0],[2,5,1],[6,1,0],[10,4,2]],
+ 2:[[0,5,3],[2,6,1],[4,3,4],[6,1,2],[8,5,5],[10,4,1]],
+ 3:[[0,5,5],[3,6,4],[5,2,0],[7,1,2],[9,7,1],[11,6,3]],
+ 4:[[0,5,6],[2,6,2],[3,7,3],[6,9,1],[8,2,4],[10,3,5]]
+};
+function soalProcs(k){return SOAL[k].map(function(a,i){return{id:'P'+(i+1),at:a[0],bt:a[1],pr:a[2]}})}
+/* ===== Utilitas ===== */
+var $=function(s,r){return (r||document).querySelector(s)};
+var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
+function col(i){return 'var(--p'+((i%8)+1)+')'}
+function rnd(n){return Math.floor(Math.random()*n)}
+function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=rnd(i+1),t=a[i];a[i]=a[j];a[j]=t}return a}
+function pb(id,i,extra){return '<span class="pb" style="background:'+col(i)+'">'+id+(extra?' <small>'+extra+'</small>':'')+'</span>'}
+var reduceMotion=false;try{reduceMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){}
+function parseNum(v){v=String(v).trim().replace(',','.');if(v==='')return null;var n=Number(v);return isFinite(n)?n:null}
+var ICON={
+ beranda:'<path d="M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/>',
+ konsep:'<path d="M4 4h6a3 3 0 013 3v13a2 2 0 00-2-2H4zM20 4h-6a3 3 0 00-3 3v13a2 2 0 012-2h7z"/>',
+ rumus:'<path d="M18 5H6l7 7-7 7h12"/>',
+ lab:'<path d="M7 4v16l13-8z"/>',
+ game:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/>',
+ latihan:'<path d="M4 20l1-4 11-11 3 3L8 19zM14 6l3 3"/>',
+ banding:'<path d="M3 8h13M3 16h18M19 5l2 3-2 3"/>',
+ aging:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+ kuis:'<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',
+ penutup:'<path d="M5 21V4h12l-2 4 2 4H5"/>'};
+var MODS=[
+ {id:'konsep',g:'Belajar',t:'Konsep',d:'Prioritas, preemption, dan alur keputusan penjadwal.'},
+ {id:'rumus',g:'Belajar',t:'Ukuran kinerja',d:'CT, TAT, WT, dan RT pada garis waktu satu proses.'},
+ {id:'lab',g:'Praktik',t:'Simulator',d:'Jalankan penjadwal milidetik demi milidetik dengan Gantt chart.'},
+ {id:'game',g:'Praktik',t:'Kamu jadi scheduler',d:'Putuskan sendiri proses yang berjalan, lengkap dengan umpan balik.'},
+ {id:'latihan',g:'Praktik',t:'Latihan hitung',d:'Hitung CT, TAT, WT, RT dari Gantt chart yang diberikan.'},
+ {id:'banding',g:'Analisis',t:'Perbandingan',d:'Preemptive dan non-preemptive pada data yang sama.'},
+ {id:'aging',g:'Analisis',t:'Starvation dan aging',d:'Mengapa proses bisa kelaparan dan cara mengatasinya.'},
+ {id:'kuis',g:'Evaluasi',t:'Kuis',d:'10 soal konsep dan hitungan dengan urutan acak.'},
+ {id:'penutup',g:'Ringkasan',t:'Penutup',d:'Rangkuman, referensi, dan tim penyusun.'}];
+var ORDER=[{id:'beranda',g:'Beranda',t:'Beranda'}].concat(MODS);
+function svgi(id){return '<svg viewBox="0 0 24 24" aria-hidden="true">'+ICON[id]+'</svg>'}
+function buildNav(){
+  var h='<a class="ni" href="#beranda" data-view="beranda">'+svgi('beranda')+'<span>Beranda</span></a>',g='';
+  var groups={},groupOrder=[];
+  MODS.forEach(function(m){
+    if(m.g!==g){g=m.g;h+='<div class="grp">'+g+'</div>'}
+    h+='<a class="ni" href="#'+m.id+'" data-view="'+m.id+'">'+svgi(m.id)+'<span>'+m.t+'</span></a>';
+    var dg=(m.g==='Evaluasi'||m.g==='Ringkasan')?'Evaluasi & Ringkasan':m.g;
+    if(!groups[dg]){groups[dg]=[];groupOrder.push(dg)}
+    groups[dg].push(m);
+  });
+  $('#nav').innerHTML=h;
+  $('#mods').innerHTML=groupOrder.map(function(gName){
+    return '<div class="dir-group"><div class="dir-group-title">'+gName+'</div><div class="dir-list">'+
+      groups[gName].map(function(m){
+        return '<a class="dir-item" href="#'+m.id+'" data-view="'+m.id+'">'+svgi(m.id)+'<div><b>'+m.t+'</b><span>'+m.d+'</span></div></a>';
+      }).join('')+
+      '</div></div>';
+  }).join('');
+}
+buildNav();
+/* ===== Gantt ===== */
+function gantt(R,upto,o){
+  o=o||{};var T=o.axisT||R.T;if(upto==null)upto=R.T;
+  var step=T<=14?1:(T<=30?2:5);
+  var h='<div class="gantt" style="min-width:'+Math.max(300,T*22)+'px"><div class="gtrack" style="--u:'+(100*step/T)+'%">';
+  R.segments.forEach(function(sg){
+    if(sg.s>=upto)return;
+    var e=Math.min(sg.e,upto),l=sg.s/T*100,w=(e-sg.s)/T*100;
+    var cls='gblock'+(sg.i===null?' idle':'')+(sg.preempted&&sg.e<=upto?' pre':'');
+    var tag=o.onSeek?'button':'div';
+    h+='<'+tag+(o.onSeek?' type="button"':'')+' class="'+cls+'" style="left:'+l+'%;width:'+w+'%;'+(sg.i!==null?'background:'+col(sg.i):'')+'" data-s="'+sg.s+'" title="'+sg.id+': '+sg.s+' sampai '+sg.e+' ms">'+(sg.i===null?(w>5?'idle':''):sg.id)+'</'+tag+'>';
+  });
+  if(o.cursor!=null)h+='<div class="gcursor" style="left:'+(o.cursor/T*100)+'%"></div>';
+  h+='</div><div class="gaxis">';
+  var pts=[0];R.segments.forEach(function(sg){if(sg.e<=upto)pts.push(sg.e)});
+  if(upto>=R.T&&pts[pts.length-1]!==R.T)pts.push(R.T);
+  pts=pts.filter(function(v,i,a){return a.indexOf(v)===i});
+  var gap=3.6,shown=[];
+  pts.forEach(function(b,i){
+    var pos=b/T*100,last=(i===pts.length-1&&upto>=R.T&&b===R.T);
+    if(shown.length){var pv=shown[shown.length-1];if(pos-pv.pos<gap){if(last&&pv.b!==0)shown.pop();else return}}
+    shown.push({b:b,pos:pos});
+  });
+  shown.forEach(function(p){h+='<span class="'+(p.b===0?'first':(p.b===T?'last':''))+'" style="left:'+p.pos+'%">'+p.b+'</span>'});
+  h+='</div></div>';
+  return h;
+}
+function drawGantt(el,R,upto,o){
+  el.innerHTML=gantt(R,upto,o);
+  if(o&&o.onSeek)$$('button.gblock',el).forEach(function(b){b.onclick=function(){o.onSeek(+b.getAttribute('data-s'))}});
+}
+
+/* ===== Hero / Dashboard Workbench ===== */
+(function(){
+  var soalIdx=1, R=jadwalkan(soalProcs(soalIdx),{preemptive:true}), t=1, tm=null, paused=reduceMotion;
+
+  function renderStaticPanel(){
+    $('#dashDiagramTitle').textContent='Diagram waktu — Soal '+soalIdx+' (Preemptive)';
+    $('#dashSlider').max=String(R.T);
+    $$('#dashSoalSeg button').forEach(function(b){
+      b.setAttribute('aria-pressed', Number(b.getAttribute('data-dsoal'))===soalIdx);
+    });
+    $('#dashKpis').innerHTML=[
+      {l:'Utilisasi CPU',v:fmt(R.util)+'%',s:R.busy+' dari '+R.T+' ms aktif'},
+      {l:'Rata-rata WT',v:fmt(R.avg.wt)+' ms',s:'Waktu tunggu rata-rata'},
+      {l:'Rata-rata RT',v:fmt(R.avg.rt)+' ms',s:'Respons awal rata-rata'},
+      {l:'Penyelaan',v:R.preemptions+' kali',s:'Total durasi '+R.T+' ms'}
+    ].map(function(k){
+      return '<div class="kpi"><span class="kpi-label">'+k.l+'</span><span class="kpi-val">'+k.v+'</span><span class="kpi-sub">'+k.s+'</span></div>';
+    }).join('');
+
+    $('#dashProcTbl').innerHTML='<table><thead><tr><th>Proses</th><th class="n">AT</th><th class="n">BT</th><th class="n">Prio</th><th class="n">CT</th></tr></thead><tbody>'+
+      R.res.map(function(r){
+        return '<tr data-pi="'+r.i+'"><td>'+pb(r.id,r.i)+'</td><td class="n">'+r.at+'</td><td class="n">'+r.bt+'</td><td class="n">'+r.pr+'</td><td class="n">'+r.ct+'</td></tr>';
+      }).join('')+'</tbody></table>';
+  }
+
+  function draw(){
+    drawGantt($('#heroG'),R,t,{cursor:t,onSeek:function(s){
+      paused=true; clearTimeout(tm); t=s; updatePlayBtn(); draw();
+    }});
+    $('#dashSlider').value=String(t);
+    $('#heroT').textContent='t = '+t+' / '+R.T+' ms';
+    var snap=t<R.T?R.tl[t]:null;
+    var activeRun=snap?snap.run:null;
+    $$('#dashProcTbl tbody tr').forEach(function(tr){
+      tr.classList.toggle('is-active', activeRun!==null && Number(tr.getAttribute('data-pi'))===activeRun);
+    });
+    if(snap){
+      $('#dashCpuNow').innerHTML=snap.run!==null?pb(R.P[snap.run].id,snap.run,'sisa '+snap.rem[snap.run]+' ms'):'Idle';
+      $('#dashQueueNow').textContent=snap.queue.length?snap.queue.map(function(i){return R.P[i].id+' ('+snap.eff[i]+')'}).join(', '):'kosong';
+      $('#heroCapBox').className='bench-readout'+(snap.kind==='preempt'?' pre':'');
+      $('#heroCap').textContent=snap.reason;
+    } else {
+      $('#dashCpuNow').textContent='Selesai';
+      $('#dashQueueNow').textContent='kosong';
+      $('#heroCapBox').className='bench-readout';
+      $('#heroCap').textContent='Semua proses selesai pada t = '+R.T+' ms. Utilisasi CPU = '+fmt(R.util)+'%, rata-rata WT = '+fmt(R.avg.wt)+' ms.';
+    }
+  }
+
+  function updatePlayBtn(){
+    $('#dashPlayBtn').textContent=paused?'Putar':'Jeda';
+  }
+
+  function tick(){
+    clearTimeout(tm);
+    if(paused)return;
+    if(document.hidden||$('#v-beranda').hidden){tm=setTimeout(tick,800);return}
+    draw();
+    if(t>=R.T){t=1;tm=setTimeout(tick,3000)}else{t++;tm=setTimeout(tick,t===2?1600:650)}
+  }
+
+  function loadSoal(idx){
+    soalIdx=idx;
+    R=jadwalkan(soalProcs(soalIdx),{preemptive:true});
+    t=reduceMotion?R.T:1;
+    renderStaticPanel();
+    draw();
+    if(!paused){clearTimeout(tm);tick()}
+  }
+
+  $$('#dashSoalSeg button').forEach(function(b){
+    b.onclick=function(){loadSoal(Number(b.getAttribute('data-dsoal')))};
+  });
+  $('#dashSlider').oninput=function(){
+    paused=true; clearTimeout(tm);
+    t=Number(this.value);
+    updatePlayBtn();
+    draw();
+  };
+  $('#dashPlayBtn').onclick=function(){
+    if(paused){
+      paused=false;
+      if(t>=R.T)t=1;
+      updatePlayBtn();
+      tick();
+    } else {
+      paused=true;
+      clearTimeout(tm);
+      updatePlayBtn();
+    }
+  };
+  $('#dashOpenInLab').onclick=function(){
+    L.key=String(soalIdx);
+    L.pre=true;
+    L.aging=false;
+    L.procs=soalProcs(soalIdx);
+    customProcs=copyProcs(L.procs);
+    $('#labSoal').value=String(soalIdx);
+    edRender();
+    labSetup();
+    location.hash='#lab';
+  };
+
+  renderStaticPanel();
+  updatePlayBtn();
+  if(reduceMotion){t=R.T;draw()}else{tick()}
+})();
+
+/* ===== Konsep: IGD ===== */
+(function(){
+  var pre=true;
+  function draw(){
+    var R=jadwalkan([{id:'A',at:0,bt:5,pr:3},{id:'B',at:1,bt:2,pr:0}],{preemptive:pre});
+    drawGantt($('#igdG'),R,R.T);
+    var b=R.res[1],a=R.res[0];
+    $('#igdT').innerHTML=pre
+      ?'Dokter menghentikan Pasien A pada menit 1. <b>Pasien B langsung ditangani (menunggu '+b.wt+' menit)</b>, lalu A dilanjutkan dengan sisa 4 menit dan selesai pada menit '+a.ct+'. Pasien A menunggu '+a.wt+' menit.'
+      :'Dokter menyelesaikan Pasien A sampai menit 5. <b>Pasien B harus menunggu '+b.wt+' menit</b> padahal kasusnya paling gawat. A selesai lebih cepat pada menit '+a.ct+'.';
+    $('#igdP').setAttribute('aria-pressed',pre);$('#igdN').setAttribute('aria-pressed',!pre);
+  }
+  $('#igdP').onclick=function(){pre=true;draw()};$('#igdN').onclick=function(){pre=false;draw()};
+  draw();
+})();
+
+/* ===== Konsep: istilah ===== */
+(function(){
+  var G=[
+   ['Ready queue','Daftar proses yang sudah tiba dan siap memakai CPU, tetapi belum mendapat giliran. Pada priority scheduling, urutannya ditentukan angka prioritas, lalu waktu tiba.'],
+   ['Angka prioritas','Bilangan yang menandai seberapa penting sebuah proses. Di materi ini angka kecil berarti prioritas tinggi, jadi prioritas 0 mengalahkan prioritas 3.'],
+   ['Preemption','Penyelaan: proses yang sedang di CPU dihentikan sementara karena ada proses berprioritas lebih tinggi yang siap. Sisa Burst Time-nya disimpan dan proses kembali ke ready queue.'],
+   ['Context switch','Pergantian proses di CPU. Sistem menyimpan keadaan proses lama dan memuat proses baru. Pada preemptive, pergantian bisa terjadi lebih sering sehingga ada biaya tambahan. Simulator ini mengabaikan biaya tersebut.'],
+   ['Starvation','Proses berprioritas rendah terus tertunda karena proses berprioritas tinggi selalu datang. Aging (menaikkan prioritas proses yang lama menunggu) adalah salah satu penangkalnya.']
+  ];
+  var tabs=$('#gloTabs'),body=$('#gloBody'),cur=0;
+  function draw(){
+    tabs.innerHTML=G.map(function(g,i){return '<button role="tab" aria-selected="'+(i===cur)+'" data-i="'+i+'">'+g[0]+'</button>'}).join('');
+    body.innerHTML='<h3 style="margin-bottom:8px">'+G[cur][0]+'</h3><p>'+G[cur][1]+'</p>';
+    $$('button',tabs).forEach(function(b){b.onclick=function(){cur=+b.getAttribute('data-i');draw()}});
+  }
+  draw();
+})();
+
+/* ===== Rumus ===== */
+(function(){
+  var R=jadwalkan(soalProcs(1),{preemptive:true}),p=0,m='ct';
+  var MET=[['ct','CT'],['tat','TAT'],['wt','WT'],['rt','RT']];
+
+  function waits(i){
+    var r=R.res[i],iv=[],s=null;
+    for(var t=r.at;t<r.ct;t++){
+      var run=R.tl[t].run===i;
+      if(!run&&s===null)s=t;
+      if(run&&s!==null){iv.push([s,t]);s=null}
+    }
+    if(s!==null)iv.push([s,r.ct]);
+    return iv;
+  }
+  function draw(){
+    var r=R.res[p],T=R.T;
+    $('#rmProc').innerHTML=R.res.map(function(x,i){return '<button aria-pressed="'+(i===p)+'" data-p="'+i+'">'+x.id+'</button>'}).join('');
+    $('#rmMet').innerHTML=MET.map(function(x){return '<button aria-pressed="'+(x[0]===m)+'" data-m="'+x[0]+'">'+x[1]+'</button>'}).join('');
+    $$('#rmProc button').forEach(function(b){b.onclick=function(){p=+b.getAttribute('data-p');draw()}});
+    $$('#rmMet button').forEach(function(b){b.onclick=function(){m=b.getAttribute('data-m');draw()}});
+    var X=function(v){return v/T*100};
+    var h='<div style="position:relative;height:152px;margin:0 28px;min-width:440px"><div class="base"></div>';
+    var iv=waits(p);
+    iv.forEach(function(w){h+='<div class="wt'+(m==='wt'?' hl':'')+'" style="left:'+X(w[0])+'%;width:'+X(w[1]-w[0])+'%"></div>'});
+    R.segments.forEach(function(sg){if(sg.i===p)h+='<div class="ex" style="left:'+X(sg.s)+'%;width:'+X(sg.e-sg.s)+'%;background:'+col(p)+'">'+(sg.e-sg.s>=1?r.id:'')+'</div>'});
+    var same=r.st===r.at;
+    h+='<div class="mk'+((m==='tat'||m==='rt')?' hl':'')+'" style="left:'+X(r.at)+'%"><span'+(r.at===0?' style="transform:translateX(0)"':'')+'>'+(same?'AT = ST = '+r.at:'AT = '+r.at)+'</span></div>';
+    if(!same)h+='<div class="mk'+(m==='rt'?' hl':'')+'" style="left:'+X(r.st)+'%"><span>ST = '+r.st+'</span></div>';
+    h+='<div class="mk'+((m==='ct'||m==='tat')?' hl':'')+'" style="left:'+X(r.ct)+'%"><span'+(r.ct===T?' style="transform:translateX(-100%)"':'')+'>CT = '+r.ct+'</span></div>';
+    if(m==='tat')h+='<div class="br hl" style="left:'+X(r.at)+'%;width:'+X(r.ct-r.at)+'%"></div><div class="brl" style="left:'+X((r.at+r.ct)/2)+'%">TAT = '+r.tat+'</div>';
+    if(m==='rt'){if(r.rt>0)h+='<div class="br hl" style="left:'+X(r.at)+'%;width:'+X(r.rt)+'%"></div><div class="brl" style="left:'+X(r.at+r.rt/2)+'%">RT = '+r.rt+'</div>';else h+='<div class="brl" style="left:'+X(r.at)+'%;transform:none">RT = 0, langsung dapat CPU</div>'}
+    if(m==='wt'&&iv.length){var w0=iv[0];h+='<div class="brl" style="left:'+X((w0[0]+w0[1])/2)+'%">menunggu '+(w0[1]-w0[0])+' ms</div>'}
+    var step=T<=14?1:(T<=30?2:5);
+    for(var k=0;k<=T;k+=step)h+='<div class="tk" style="left:'+X(k)+'%">'+k+'</div>';
+    h+='</div>';
+    $('#rmBox').innerHTML=h;
+    var f={ct:'CT = waktu proses selesai = '+r.ct+' ms',
+      tat:'TAT = CT − AT = '+r.ct+' − '+r.at+' = '+r.tat+' ms',
+      wt:'WT = TAT − BT = '+r.tat+' − '+r.bt+' = '+r.wt+' ms',
+      rt:'RT = ST − AT = '+r.st+' − '+r.at+' = '+r.rt+' ms'}[m];
+    $('#rmFormula').textContent=r.id+' (AT '+r.at+', BT '+r.bt+', prioritas '+r.pr+')  →  '+f;
+    var note={ct:'CT adalah akhir blok terakhir '+r.id+' pada Gantt chart.',
+      tat:'TAT mencakup waktu menunggu dan waktu berjalan, dihitung sejak proses tiba.',
+      wt:iv.length?'Waktu menunggu '+r.id+': '+iv.map(function(w){return w[0]+' sampai '+w[1]+' ('+(w[1]-w[0])+' ms)'}).join(' dan ')+'. Jumlahnya sama dengan WT.':'Tidak pernah menunggu.',
+      rt:r.rt===r.wt?'Di sini RT sama dengan WT karena '+r.id+' tidak pernah disela sebelum mulai.':'RT lebih kecil dari WT karena '+r.id+' sudah mendapat CPU lebih dulu, lalu disela dan menunggu lagi.'}[m];
+    $('#rmNote').textContent=note;
+  }
+  draw();
+})();
+
+/* ===== Laboratorium ===== */
+var L={key:'1',pre:true,aging:false,procs:soalProcs(1),R:null,t:0,timer:null,playing:false};
+var customProcs=soalProcs(1);
+function copyProcs(a){return a.map(function(p,i){return{id:'P'+(i+1),at:p.at,bt:p.bt,pr:p.pr}})}
+function acakProcs(n){
+  var a=[],at=0;
+  for(var i=0;i<n;i++){a.push({id:'P'+(i+1),at:at,bt:1+rnd(8),pr:rnd(6)});at+=rnd(4)+(i===0?1:0)}
+  return a;
+}
+function labSetup(){
+  pause();
+  L.R=jadwalkan(L.procs,{preemptive:L.pre,aging:L.aging});
+  L.t=0;
+  var sl=$('#tSlider');sl.max=L.R.T;sl.value=0;
+  $('#labPre').setAttribute('aria-pressed',L.pre);$('#labNon').setAttribute('aria-pressed',!L.pre);
+  $('#labAging').checked=L.aging;
+  labRender();
+}
+function setT(t){L.t=Math.max(0,Math.min(L.R.T,t));labRender()}
+function play(){
+  if(L.t>=L.R.T)L.t=0;
+  L.playing=true;$('#icPlay').innerHTML='<path d="M3 2h4v12H3zM9 2h4v12H9z"/>';$('#bPlay').setAttribute('aria-label','Jeda');
+  clearInterval(L.timer);
+  L.timer=setInterval(function(){if(L.t>=L.R.T){pause();return}L.t++;labRender();if(L.t>=L.R.T)pause()},+$('#bSpeed').value);
+  labRender();
+}
+function pause(){
+  L.playing=false;clearInterval(L.timer);
+  $('#icPlay').innerHTML='<path d="M4 2l10 6-10 6z"/>';$('#bPlay').setAttribute('aria-label','Putar');
+}
+function labRender(){
+  var R=L.R,t=L.t,T=R.T,s=t<T?R.tl[t]:null;
+  $('#tNow').textContent=t;$('#tSlider').value=t;
+  // CPU
+  var cpu=$('#cpuBox'),slot=$('#cpuSlot');
+  if(s&&s.run!==null){cpu.classList.remove('idle');slot.innerHTML='<div class="big" style="background:'+col(s.run)+'">'+R.P[s.run].id+'<small>prioritas '+s.eff[s.run]+' · sisa '+s.rem[s.run]+' ms</small></div>'}
+  else{cpu.classList.add('idle');slot.innerHTML='<span class="muted small">'+(s?'CPU idle':'Semua selesai')+'</span>'}
+  // queue
+  var q=s?s.queue:[];
+  $('#qList').innerHTML=q.length?q.map(function(i,k){return '<div class="qchip" style="border-left-color:'+col(i)+'">'+R.P[i].id+'<small>prioritas '+s.eff[i]+' · sisa '+s.rem[i]+(k===0?' · berikutnya':'')+'</small></div>'}).join(''):'<span class="qempty">kosong</span>';
+  var nt=R.P.filter(function(p){return p.at>t});
+  $('#nList').innerHTML=nt.length?nt.map(function(p){return '<div class="qchip" style="border-left-color:'+col(p.i)+'">'+p.id+'<small>tiba t = '+p.at+'</small></div>'}).join(''):'<span class="qempty">semua sudah tiba</span>';
+  // gantt
+  drawGantt($('#labG'),R,t,{cursor:t,onSeek:setT});
+  // why
+  var why=$('#why');
+  why.className='why'+(s&&s.kind==='preempt'?' pre':'');
+  $('#whyTxt').textContent=s?s.reason:'t = '+T+': semua proses selesai. Rata-rata WT = '+fmt(R.avg.wt)+' ms, rata-rata RT = '+fmt(R.avg.rt)+' ms, utilisasi CPU = '+fmt(R.util)+'%, dengan '+R.preemptions+' kali penyelaan.';
+  // log
+  var li='';
+  for(var i=0;i<=Math.min(t,T-1);i++){
+    var d=R.tl[i];
+    if(d.kind==='continue'&&!d.arrivals.length)continue;
+    if(d.kind==='idle'&&i>0&&R.tl[i-1].kind==='idle')continue;
+    li+='<li class="'+(d.kind==='preempt'?'p ':'')+(i===t?'cur':'')+'"><button type="button" data-t="'+i+'">'+d.reason+'</button></li>';
+  }
+  var lg=$('#labLog');lg.innerHTML=li;
+  $$('button',lg).forEach(function(b){b.onclick=function(){setT(+b.getAttribute('data-t'))}});
+  lg.scrollTop=lg.scrollHeight;
+  // tabel
+  var h='<thead><tr><th>Proses</th><th class="n">AT</th><th class="n">BT</th><th class="n">Prio</th><th>Status</th><th>Sisa BT</th><th class="n">ST</th><th class="n">CT</th><th class="n">TAT</th><th class="n">WT</th><th class="n">RT</th></tr></thead><tbody>';
+  R.res.forEach(function(r){
+    var fin=r.ct<=t,started=r.st<=t;
+    var stt=fin?'<span class="stat done">selesai</span>':(s&&s.run===r.i?'<span class="stat run">berjalan</span>':(r.at<=t?'<span class="stat wait">menunggu</span>':'<span class="stat">belum tiba</span>'));
+    var rem=fin?0:(r.at<=t&&s?s.rem[r.i]:null);
+    var pr=s?s.eff[r.i]:r.pr;
+    var prt=(pr!==r.pr)?(r.pr+' → '+pr):r.pr;
+    h+='<tr><td>'+pb(r.id,r.i)+'</td><td class="n">'+r.at+'</td><td class="n">'+r.bt+'</td><td class="n">'+prt+'</td><td>'+stt+'</td>'+
+      '<td>'+(rem===null?'<span class="muted">—</span>':'<span class="bar"><i style="width:'+(rem/r.bt*100)+'%;background:'+col(r.i)+'"></i></span><span class="num">'+rem+'</span>')+'</td>'+
+      '<td class="n'+(started?'':' dim')+'">'+(started?r.st:'·')+'</td><td class="n'+(fin?'':' dim')+'">'+(fin?r.ct:'·')+'</td><td class="n'+(fin?'':' dim')+'">'+(fin?r.tat:'·')+'</td><td class="n'+(fin?'':' dim')+'">'+(fin?r.wt:'·')+'</td><td class="n'+(started?'':' dim')+'">'+(started?r.rt:'·')+'</td></tr>';
+  });
+  if(t>=T){
+    h+='<tr class="avg"><td>Rata-rata</td><td></td><td></td><td></td><td></td><td></td><td></td><td class="n">'+fmt(R.avg.ct)+'</td><td class="n">'+fmt(R.avg.tat)+'</td><td class="n">'+fmt(R.avg.wt)+'</td><td class="n">'+fmt(R.avg.rt)+'</td></tr>';
+    h+='<tr class="avg"><td>Utilisasi CPU</td><td colspan="9" class="muted" style="font-weight:400">CPU aktif '+R.busy+' dari '+T+' ms</td><td class="n">'+fmt(R.util)+'%</td></tr>';
+  }
+  $('#labTable').innerHTML=h+'</tbody>';
+  $('#labNote').textContent=L.aging?'Aging aktif: angka prioritas turun 1 setiap proses menunggu 5 ms di ready queue (minimal 0). Kolom Prio menampilkan "awal → sekarang".':'';
+}
+/* editor data */
+function edRender(){
+  var h='<thead><tr><th>Proses</th><th>AT</th><th>BT</th><th>Prioritas</th><th></th></tr></thead><tbody>';
+  customProcs.forEach(function(p,i){
+    h+='<tr><td>'+pb(p.id,i)+'</td><td><input type="number" min="0" max="50" value="'+p.at+'" data-f="at" data-i="'+i+'" aria-label="AT '+p.id+'"></td><td><input type="number" min="1" max="20" value="'+p.bt+'" data-f="bt" data-i="'+i+'" aria-label="BT '+p.id+'"></td><td><input type="number" min="0" max="10" value="'+p.pr+'" data-f="pr" data-i="'+i+'" aria-label="Prioritas '+p.id+'"></td><td><button type="button" class="btn sm ghost" data-del="'+i+'">Hapus</button></td></tr>';
+  });
+  $('#edTable').innerHTML=h+'</tbody>';
+  $$('#edTable button[data-del]').forEach(function(b){b.onclick=function(){edRead();if(customProcs.length<=3){edMsg('Minimal 3 proses.',true);return}customProcs.splice(+b.getAttribute('data-del'),1);customProcs=copyProcs(customProcs);edRender()}});
+}
+function edMsg(m,err){var e=$('#edMsg');e.textContent=m;e.className='msg'+(err?' err':'')}
+function edRead(){
+  $$('#edTable input').forEach(function(inp){var i=+inp.getAttribute('data-i'),f=inp.getAttribute('data-f');customProcs[i][f]=inp.value===''?NaN:Number(inp.value)});
+}
+function validProcs(arr){
+  if(arr.length<3||arr.length>8)return 'Jumlah proses harus 3 sampai 8.';
+  for(var i=0;i<arr.length;i++){var p=arr[i];
+    if(!Number.isInteger(p.at)||p.at<0||p.at>50)return p.id+': AT harus bilangan bulat 0 sampai 50.';
+    if(!Number.isInteger(p.bt)||p.bt<1||p.bt>20)return p.id+': BT harus bilangan bulat 1 sampai 20.';
+    if(!Number.isInteger(p.pr)||p.pr<0||p.pr>10)return p.id+': prioritas harus bilangan bulat 0 sampai 10.';}
+  return '';
+}
+function edValid(){return validProcs(customProcs)}
+function labLoad(procs,opt){
+  opt=opt||{};customProcs=copyProcs(procs);L.procs=copyProcs(procs);L.key='c';
+  if(opt.pre!==undefined)L.pre=opt.pre;if(opt.aging!==undefined)L.aging=opt.aging;
+  $('#labSoal').value='c';edRender();labSetup();
+}
+$('#labSoal').onchange=function(){
+  var v=this.value;
+  if(v==='c'){L.key='c';L.procs=copyProcs(customProcs)}
+  else{L.key=v;L.procs=soalProcs(+v);customProcs=copyProcs(L.procs);edRender()}
+  labSetup();
+};
+$('#labPre').onclick=function(){L.pre=true;labSetup()};
+$('#labNon').onclick=function(){L.pre=false;labSetup()};
+$('#labAging').onchange=function(){L.aging=this.checked;labSetup()};
+$('#bPlay').onclick=function(){L.playing?pause():play()};
+$('#bBack').onclick=function(){pause();setT(L.t-1)};
+$('#bFwd').onclick=function(){pause();setT(L.t+1)};
+$('#bEnd').onclick=function(){pause();setT(L.R.T)};
+$('#bReset').onclick=function(){pause();setT(0)};
+$('#labToCmp').onclick=function(){
+  CM.procs=copyProcs(L.procs);
+  cmEdRender();
+  $('#cmpSoal').value=(L.key==='c'?'c':String(L.key));
+  cmMsg('',false);
+  cmpRender();
+  location.hash='#banding';
+};
+$('#tSlider').oninput=function(){pause();setT(+this.value)};
+$('#bSpeed').onchange=function(){if(L.playing)play()};
+$('#edAdd').onclick=function(){edRead();if(customProcs.length>=8){edMsg('Maksimal 8 proses.',true);return}customProcs.push({id:'P'+(customProcs.length+1),at:0,bt:3,pr:3});edMsg('',false);edRender()};
+$('#edRand').onclick=function(){customProcs=acakProcs(4+rnd(3));edRender();edMsg('Data acak dimuat dan dijalankan.',false);labLoad(customProcs);$('#edBox').open=true};
+$('#edApply').onclick=function(){edRead();var e=edValid();if(e){edMsg(e,true);return}edMsg('Data dijalankan.',false);labLoad(customProcs)};
+$('#labBox').addEventListener('keydown',function(e){
+  var tg=e.target.tagName;
+  if(tg==='INPUT'||tg==='SELECT'||tg==='TEXTAREA'||tg==='BUTTON'||tg==='SUMMARY')return;
+  if(e.key===' '){e.preventDefault();L.playing?pause():play()}
+  else if(e.key==='ArrowRight'){e.preventDefault();pause();setT(L.t+1)}
+  else if(e.key==='ArrowLeft'){e.preventDefault();pause();setT(L.t-1)}
+});
+edRender();labSetup();
+
+/* ===== Kamu jadi scheduler ===== */
+var GM={key:'1',procs:null,R:null,dec:[],i:0,pts:0,hint:false,ans:null,hist:[]};
+function gameStart(key){
+  GM.key=key||GM.key;
+  GM.procs=GM.key==='r'?acakProcs(4+rnd(3)):soalProcs(+GM.key);
+  GM.R=jadwalkan(GM.procs,{preemptive:true});
+  GM.dec=GM.R.tl.filter(function(d){return d.decision});
+  GM.i=0;GM.pts=0;GM.hint=false;GM.ans=null;
+  gameRender();
+}
+function gameRender(){
+  var box=$('#gameBox'),R=GM.R,N=GM.dec.length;
+  var sel='<label>Data: <select id="gmSel"><option value="1">Soal 1</option><option value="2">Soal 2</option><option value="3">Soal 3</option><option value="4">Soal 4</option><option value="r">Acak</option></select></label>';
+  var h='<div class="row" style="justify-content:space-between;margin-bottom:14px">'+sel+'<span class="eyebrow">Skor <span class="num">'+(Math.round(GM.pts*10)/10)+'</span> / '+N+'</span></div>';
+  if(GM.i>=N){
+    var pct=Math.round(GM.pts/N*100);
+    h+='<div class="stack"><div class="scorebox">'+fmt(GM.pts)+' / '+N+'</div><p>'+(pct>=90?'Kamu sudah memahami aturan penyelaan dengan baik.':pct>=60?'Sebagian besar sudah tepat. Ulangi bagian yang masih ragu, terutama saat prioritas seri.':'Coba baca lagi alur keputusan di bagian Konsep, lalu ulangi dengan petunjuk.')+'</p>'+
+      '<div class="glabel"><span>Hasil lengkap data ini</span></div><div class="gwrap">'+gantt(R,R.T)+'</div><div class="legend"><span><i></i>proses disela</span></div>'+
+      '<div class="row"><button class="btn" id="gmAgain">Ulangi data ini</button><button class="btn ghost" id="gmOther">Data acak baru</button></div></div>';
+    box.innerHTML=h;
+  } else {
+    var d=GM.dec[GM.i],lines=[];
+    if(d.finished!==null)lines.push(R.P[d.finished].id+' baru saja selesai.');
+    if(d.arrivals.length)lines.push(d.arrivals.map(function(i){return R.P[i].id+' (prioritas '+d.eff[i]+')'}).join(', ')+' tiba.');
+    lines.push(d.prev!==null?'Sedang di CPU: '+R.P[d.prev].id+' (prioritas '+d.eff[d.prev]+', sisa '+d.rem[d.prev]+' ms).':'CPU kosong.');
+    var cands=d.cands.slice().sort(function(a,b){return a-b});
+    h+='<div class="row" style="justify-content:space-between"><span class="eyebrow">Keputusan '+(GM.i+1)+' dari '+N+'</span><span class="eyebrow">t = '+d.t+'</span></div>'+
+      '<div class="prog" style="margin-block:8px 14px"><i style="width:'+(GM.i/N*100)+'%"></i></div>'+
+      '<div class="gwrap">'+gantt(R,d.t,{cursor:d.t})+'</div>'+
+      '<p style="margin-top:14px">'+lines.join(' ')+'</p><p class="muted small" style="margin-top:4px">Proses mana yang harus berjalan sekarang?</p>'+
+      '<div class="cands">'+cands.map(function(i){
+        var cls='cand'+(GM.ans!==null?(i===d.run?' ok':(i===GM.ans?' bad':'')):'');
+        return '<button type="button" class="'+cls+'" style="border-left-color:'+col(i)+'" data-i="'+i+'"'+(GM.ans!==null?' disabled':'')+'>'+R.P[i].id+(i===d.prev?' · di CPU':'')+'<small>prioritas '+d.eff[i]+' · AT '+R.P[i].at+' · sisa '+d.rem[i]+'</small></button>';}).join('')+'</div>';
+    if(GM.ans===null){
+      h+='<div class="row"><button class="btn sm ghost" id="gmHint">Petunjuk</button></div>';
+      if(GM.hint){var mn=Math.min.apply(null,cands.map(function(i){return d.eff[i]})),cnt=cands.filter(function(i){return d.eff[i]===mn}).length;
+        h+='<p class="small" style="margin-top:10px">Angka prioritas terkecil di antara kandidat adalah <b>'+mn+'</b>'+(cnt>1?' (dimiliki '+cnt+' proses)':'')+'. Proses di CPU hanya disela oleh angka yang <i>lebih kecil</i>. Jika seri, pilih yang AT-nya lebih awal.</p>'}
+    } else {
+      var ok=GM.ans===d.run;
+      h+='<div class="fb '+(ok?'ok':'bad')+'"><b>'+(ok?'Benar.':'Belum tepat, yang benar '+R.P[d.run].id+'.')+'</b> '+d.reason.replace(/^t = \d+: /,'')+'</div>'+
+        '<div class="row" style="margin-top:12px"><button class="btn" id="gmNext">'+(GM.i+1>=N?'Lihat hasil':'Lanjut')+'</button></div>';
+    }
+    box.innerHTML=h;
+    $$('.cand',box).forEach(function(b){b.onclick=function(){
+      GM.ans=+b.getAttribute('data-i');if(GM.ans===d.run)GM.pts+=GM.hint?0.5:1;gameRender()}});
+    var hb=$('#gmHint');if(hb)hb.onclick=function(){GM.hint=true;gameRender()};
+    var nx=$('#gmNext');if(nx){nx.onclick=function(){GM.i++;GM.ans=null;GM.hint=false;gameRender()};nx.focus({preventScroll:true})}
+  }
+  var gs=$('#gmSel');gs.value=GM.key;gs.onchange=function(){gameStart(this.value)};
+  var ga=$('#gmAgain');if(ga)ga.onclick=function(){gameStart(GM.key)};
+  var go=$('#gmOther');if(go)go.onclick=function(){gameStart('r')};
+}
+gameStart('1');
+
+/* ===== Perbandingan ===== */
+var CM={procs:soalProcs(3)};
+function cmpProblem(k){return k==='c'?copyProcs(CM.procs):soalProcs(+k)}
+function cmEdRender(){
+  var h='<thead><tr><th>Proses</th><th>AT</th><th>BT</th><th>Prioritas</th><th></th></tr></thead><tbody>';
+  CM.procs.forEach(function(p,i){
+    h+='<tr><td>'+pb(p.id,i)+'</td>'+['at','bt','pr'].map(function(f){return '<td><input type="number" value="'+p[f]+'" data-f="'+f+'" data-i="'+i+'" aria-label="'+({at:'AT',bt:'BT',pr:'Prioritas'})[f]+' '+p.id+'"></td>'}).join('')+'<td><button type="button" class="btn sm ghost" data-del="'+i+'">Hapus</button></td></tr>';
+  });
+  $('#cmTable').innerHTML=h+'</tbody>';
+  $$('#cmTable button[data-del]').forEach(function(b){b.onclick=function(){cmEdRead();if(CM.procs.length<=3){cmMsg('Minimal 3 proses.',true);return}CM.procs.splice(+b.getAttribute('data-del'),1);CM.procs=copyProcs(CM.procs);cmEdRender()}});
+}
+function cmMsg(m,err){var e=$('#cmMsg');e.textContent=m;e.className='msg'+(err?' err':'')}
+function cmEdRead(){$$('#cmTable input').forEach(function(inp){CM.procs[+inp.getAttribute('data-i')][inp.getAttribute('data-f')]=inp.value===''?NaN:Number(inp.value)})}
+$('#cmAdd').onclick=function(){cmEdRead();if(CM.procs.length>=8){cmMsg('Maksimal 8 proses.',true);return}CM.procs.push({id:'P'+(CM.procs.length+1),at:0,bt:3,pr:3});cmMsg('',false);cmEdRender()};
+$('#cmRand').onclick=function(){CM.procs=acakProcs(4+rnd(3));cmEdRender();$('#cmpSoal').value='c';cmMsg('Data acak dibandingkan.',false);cmpRender()};
+$('#cmApply').onclick=function(){cmEdRead();var e=validProcs(CM.procs);if(e){cmMsg(e,true);return}$('#cmpSoal').value='c';cmMsg('Data dibandingkan.',false);cmpRender()};
+cmEdRender();
+function cmpRender(){
+  var key=$('#cmpSoal').value,procs=cmpProblem(key);
+  var P=jadwalkan(procs,{preemptive:true}),N=jadwalkan(procs,{preemptive:false}),ax=Math.max(P.T,N.T);
+  $('#cmpP').innerHTML=gantt(P,P.T,{axisT:ax});$('#cmpN').innerHTML=gantt(N,N.T,{axisT:ax});
+  var M=[['ct','Rata-rata CT'],['tat','Rata-rata TAT'],['wt','Rata-rata WT'],['rt','Rata-rata RT']];
+  var h='<thead><tr><th>Ukuran (ms)</th><th class="n">Preemptive</th><th class="n">Non-preemptive</th><th>Yang lebih rendah</th></tr></thead><tbody>';
+  var lo=[],hi=[],eq=[];
+  M.forEach(function(m){
+    var a=P.avg[m[0]],b=N.avg[m[0]],w=a<b?'Preemptive':(a>b?'Non-preemptive':'Sama');
+    (a<b?lo:(a>b?hi:eq)).push(m[1].replace('Rata-rata ',''));
+    h+='<tr><td>'+m[1]+'</td><td class="n">'+fmt(a)+'</td><td class="n">'+fmt(b)+'</td><td>'+w+'</td></tr>';
+  });
+  var uWin=P.util>N.util?'Preemptive lebih tinggi':(P.util<N.util?'Non-preemptive lebih tinggi':'Sama');
+  h+='<tr><td>Utilisasi CPU</td><td class="n">'+fmt(P.util)+'%</td><td class="n">'+fmt(N.util)+'%</td><td>'+uWin+'</td></tr>';
+  h+='<tr><td>Jumlah penyelaan</td><td class="n">'+P.preemptions+'</td><td class="n">0</td><td class="muted">—</td></tr>';
+  $('#cmpTable').innerHTML=h+'</tbody>';
+  var txt;
+  if(lo.length&&!hi.length)txt='Pada data ini preemptive menghasilkan rata-rata yang lebih rendah pada '+lo.join(', ')+(eq.length?' dan sama pada '+eq.join(', '):'')+'.';
+  else if(hi.length&&!lo.length)txt='Pada data ini non-preemptive menghasilkan rata-rata yang lebih rendah pada '+hi.join(', ')+(eq.length?' dan sama pada '+eq.join(', '):'')+'.';
+  else if(lo.length&&hi.length)txt='Hasilnya bercampur: preemptive lebih rendah pada '+lo.join(', ')+', tetapi non-preemptive lebih rendah pada '+hi.join(', ')+'.';
+  else txt='Kedua cara menghasilkan rata-rata yang sama pada data ini.';
+  var worse=null,better=null;
+  P.res.forEach(function(r,i){var d=r.wt-N.res[i].wt;if(d>0&&(!worse||d>worse.d))worse={id:r.id,d:d};if(d<0&&(!better||d<better.d))better={id:r.id,d:d}});
+  if(P.preemptions===0)txt+=' Tidak ada penyelaan pada data ini, sehingga kedua jadwal identik.';
+  else{
+    if(better)txt+=' WT paling berkurang pada '+better.id+' ('+(-better.d)+' ms lebih singkat).';
+    if(worse)txt+=' WT paling bertambah pada '+worse.id+' ('+worse.d+' ms lebih lama).';
+  }
+  txt+=(P.util===N.util?' Utilisasi CPU keduanya '+fmt(P.util)+'% ('+P.busy+' dari '+P.T+' ms).':' Utilisasi CPU preemptive '+fmt(P.util)+'% dan non-preemptive '+fmt(N.util)+'%.');
+  txt+=' Hasil ini hanya berlaku untuk data yang dipilih. Tidak ada jenis penjadwalan yang selalu lebih baik.';
+  $('#cmpText').textContent=txt;
+}
+$('#cmpSoal').onchange=function(){if(this.value!=='c'){CM.procs=soalProcs(+this.value);cmEdRender();cmMsg('',false)}cmpRender()};
+cmpRender();
+
+/* ===== Latihan ===== */
+var EX={R:null,procs:null};
+function exStart(key){
+  EX.procs=key==='r'?acakProcs(4+rnd(2)):soalProcs(+key);
+  EX.R=jadwalkan(EX.procs,{preemptive:true});
+  $('#exG').innerHTML=gantt(EX.R,EX.R.T);
+  var h='<thead><tr><th>Proses</th><th class="n">AT</th><th class="n">BT</th><th class="n">Prio</th><th class="n">CT</th><th class="n">TAT</th><th class="n">WT</th><th class="n">RT</th></tr></thead><tbody>';
+  EX.R.res.forEach(function(r,i){
+    h+='<tr><td>'+pb(r.id,i)+'</td><td class="n">'+r.at+'</td><td class="n">'+r.bt+'</td><td class="n">'+r.pr+'</td>'+
+      ['ct','tat','wt','rt'].map(function(k){return '<td class="n"><input type="text" inputmode="numeric" id="ex-'+k+'-'+i+'" data-k="'+k+'" data-i="'+i+'" aria-label="'+k.toUpperCase()+' '+r.id+'"></td>'}).join('')+'</tr>';
+  });
+  $('#exTable').innerHTML=h+'</tbody>';
+  $('#exMsg').textContent='';$('#exMsg').className='msg';$('#exFix').innerHTML='';
+}
+function exCheck(){
+  var R=EX.R,ok=0,tot=0,empty=0,fix=[];
+  R.res.forEach(function(r,i){
+    ['ct','tat','wt','rt'].forEach(function(k){
+      var inp=$('#ex-'+k+'-'+i),v=parseNum(inp.value);tot++;
+      inp.classList.remove('ok','bad');
+      if(v===null){empty++;return}
+      if(v===r[k]){ok++;inp.classList.add('ok')}
+      else{inp.classList.add('bad');
+        fix.push(r.id+': '+({ct:'CT = akhir blok terakhir '+r.id+' pada Gantt chart = '+r.ct,tat:'TAT = CT − AT = '+r.ct+' − '+r.at+' = '+r.tat,wt:'WT = TAT − BT = '+r.tat+' − '+r.bt+' = '+r.wt,rt:'RT = ST − AT = '+r.st+' − '+r.at+' = '+r.rt})[k]);}
+    });
+  });
+  var m=$('#exMsg');
+  m.textContent=ok+' dari '+tot+' benar'+(empty?' ('+empty+' belum diisi)':'')+'.'+(ok===tot?' Semua tepat.':'');
+  m.className='msg';
+  $('#exFix').innerHTML=fix.map(function(f){return '<li>'+f+'</li>'}).join('');
+}
+$('#exSoal').onchange=function(){exStart(this.value)};
+$('#exNew').onclick=function(){$('#exSoal').value='r';exStart('r')};
+$('#exCheck').onclick=exCheck;
+$('#exShow').onclick=function(){EX.R.res.forEach(function(r,i){['ct','tat','wt','rt'].forEach(function(k){var inp=$('#ex-'+k+'-'+i);inp.value=r[k];inp.classList.remove('bad');inp.classList.add('ok')})});$('#exMsg').textContent='Jawaban ditampilkan. Coba soal acak lain untuk berlatih lagi.';$('#exFix').innerHTML=''};
+$('#exClear').onclick=function(){$$('#exTable input').forEach(function(i){i.value='';i.classList.remove('ok','bad')});$('#exMsg').textContent='';$('#exFix').innerHTML=''};
+exStart('1');
+
+/* ===== Starvation & aging ===== */
+var AGP=[[0,4,3],[1,3,1],[3,3,1],[5,3,2],[7,3,2],[9,3,1],[11,3,2],[13,3,1]].map(function(a,i){return{id:'P'+(i+1),at:a[0],bt:a[1],pr:a[2]}});
+(function(){
+  var A=jadwalkan(AGP,{preemptive:true,aging:false}),B=jadwalkan(AGP,{preemptive:true,aging:true}),ax=Math.max(A.T,B.T);
+  $('#agOff').innerHTML=gantt(A,A.T,{axisT:ax});$('#agOn').innerHTML=gantt(B,B.T,{axisT:ax});
+  var a=A.res[0],b=B.res[0];
+  $('#agText').innerHTML='Tanpa aging, P1 baru selesai pada t = '+a.ct+' dan menunggu <b>'+a.wt+' ms</b> (RT '+a.rt+' ms) karena terus didahului proses lain. Dengan aging, prioritasnya naik selama menunggu sehingga selesai pada t = '+b.ct+' dengan WT <b>'+b.wt+' ms</b>. Harganya: rata-rata WT seluruh proses berubah dari '+fmt(A.avg.wt)+' menjadi '+fmt(B.avg.wt)+' ms, karena proses lain kini ikut terdahului.';
+  $('#agLab').onclick=function(){labLoad(AGP,{pre:true,aging:true});location.hash='#lab'};
+})();
+
+/* ===== Kuis ===== */
+var CQ=[
+ ['Proses X berprioritas 0 dan proses Y berprioritas 4 sama-sama siap. Mana yang dipilih?',['X, karena angka prioritasnya lebih kecil','Y, karena angka prioritasnya lebih besar','Keduanya bergantian setiap 1 ms','Yang Burst Time-nya lebih kecil'],0,'Pada materi ini angka kecil berarti prioritas tinggi, jadi 0 mengalahkan 4.'],
+ ['P1 (prioritas 2) sedang berjalan, lalu P2 (prioritas 2) tiba. Pada preemptive, apa yang terjadi?',['P1 lanjut, P2 menunggu','P2 menyela P1','P1 dan P2 berbagi CPU','P1 dibatalkan'],0,'Penyelaan hanya terjadi untuk angka prioritas yang lebih kecil. Prioritas sama tidak menyela.'],
+ ['Apa yang terjadi pada sisa Burst Time proses yang disela?',['Disimpan, lalu dilanjutkan dari sisa itu','Dikembalikan ke BT awal','Dihapus dan proses dianggap selesai','Ditambah satu setiap kali disela'],0,'Proses kembali ke ready queue membawa sisa BT-nya, bukan mengulang dari awal.'],
+ ['Mengapa pada preemptive RT sebuah proses bisa lebih kecil dari WT-nya?',['Proses mendapat CPU saat tiba, lalu disela dan menunggu lagi','Karena RT selalu dihitung dari CT','Karena BT-nya nol','RT tidak pernah lebih kecil dari WT'],0,'RT berhenti dihitung pada saat pertama dapat CPU, sedangkan WT terus bertambah setiap kali proses menunggu, termasuk setelah disela.'],
+ ['Pada non-preemptive, bagaimana hubungan RT dan WT sebuah proses?',['Sama','RT selalu lebih besar','RT selalu nol','WT selalu nol'],0,'Proses hanya menunggu sebelum mulai dan tidak disela, jadi seluruh waktu tunggunya adalah waktu sebelum pertama kali berjalan.'],
+ ['Apa kelemahan utama priority scheduling?',['Proses berprioritas rendah bisa tertunda lama (starvation)','Tidak bisa dipakai bila ada lebih dari dua proses','Selalu menghasilkan WT terbesar','Tidak mengenal waktu tiba proses'],0,'Jika proses berprioritas tinggi terus datang, proses berprioritas rendah bisa tidak kunjung mendapat CPU.'],
+ ['Apa tujuan aging?',['Menaikkan prioritas proses yang lama menunggu','Mempercepat CPU','Memperbesar Burst Time proses','Menghapus proses yang terlalu lama menunggu'],0,'Aging menurunkan angka prioritas proses yang menunggu sehingga lama-kelamaan proses itu pasti terpilih.'],
+ ['Bagaimana rumus Waiting Time yang dipakai di materi ini?',['WT = TAT − BT','WT = CT − BT − AT − 1','WT = ST + AT','WT = BT − TAT'],0,'TAT adalah total waktu di sistem. Dikurangi waktu berjalan (BT), sisanya adalah waktu menunggu.'],
+ ['Pada suatu saat tidak ada proses yang sudah tiba dan belum selesai. Apa yang terjadi?',['CPU idle','Proses yang belum tiba dijalankan lebih awal','Simulasi dihentikan','Proses terakhir diulang'],0,'Hanya proses yang sudah tiba yang boleh dipilih. Selama tidak ada, CPU idle dan tampil di Gantt chart.'],
+ ['Pernyataan mana yang paling tepat tentang preemptive dan non-preemptive?',['Tidak ada yang selalu lebih baik, hasilnya bergantung pada AT, BT, dan prioritas','Preemptive selalu menghasilkan WT lebih kecil','Non-preemptive selalu menghasilkan RT lebih kecil','Keduanya selalu menghasilkan urutan yang sama'],0,'Pada Soal 3, misalnya, preemptive menurunkan rata-rata RT tetapi menaikkan rata-rata WT.']
+];
+function mkOpts(correct,extras,asStr){
+  var set=[correct];extras.forEach(function(x){if(set.indexOf(x)<0&&x!==null&&!(typeof x==='number'&&x<0))set.push(x)});
+  var k=1;while(set.length<4){var c=typeof correct==='number'?correct+k:correct;if(typeof correct==='number'&&set.indexOf(c)<0)set.push(c);k++;if(k>20)break}
+  set=set.slice(0,4);
+  var sh=shuffle(set);
+  return{opts:sh.map(function(x){return asStr?asStr(x):String(x)}),a:sh.indexOf(correct)};
+}
+function genQuiz(){
+  var qs=[];
+  var pick=function(){var k=1+rnd(4),p=soalProcs(k);return{k:k,p:p,P:jadwalkan(p,{preemptive:true}),N:jadwalkan(p,{preemptive:false})}};
+  // 1: siapa berjalan pada t
+  var s=pick(),t=1+rnd(s.P.T-1),run=s.P.tl[t].run,ids=s.P.P.map(function(x){return x.id});
+  var o=mkOpts(run,shuffle(ids.map(function(_,i){return i})).slice(0,4),function(i){return ids[i]});
+  qs.push({txt:'Pada Soal '+s.k+' (priority preemptive), proses mana yang berjalan pada interval t = '+t+' sampai '+(t+1)+'?',opts:o.opts,a:o.a,why:s.P.tl[t].reason,show:s,tbl:true});
+  // 2: CT
+  s=pick();var i2=rnd(s.P.res.length),r2_=s.P.res[i2];
+  o=mkOpts(r2_.ct,[r2_.ct+1,r2_.ct-1,s.N.res[i2].ct,r2_.ct+2,r2_.ct-2]);
+  qs.push({txt:'Pada Soal '+s.k+' (priority preemptive), berapa CT proses '+r2_.id+'?',opts:o.opts,a:o.a,why:'CT adalah akhir blok terakhir '+r2_.id+' di Gantt chart, yaitu '+r2_.ct+' ms. (Pada non-preemptive CT-nya '+s.N.res[i2].ct+' ms.)',show:s,tbl:true});
+  // 3: WT
+  s=pick();var i3=rnd(s.P.res.length),r3=s.P.res[i3];
+  o=mkOpts(r3.wt,[r3.tat,s.N.res[i3].wt,r3.wt+1,r3.wt-1,r3.wt+2]);
+  qs.push({txt:'Pada Soal '+s.k+' (priority preemptive), berapa WT proses '+r3.id+'?',opts:o.opts,a:o.a,why:'TAT = CT − AT = '+r3.ct+' − '+r3.at+' = '+r3.tat+'. WT = TAT − BT = '+r3.tat+' − '+r3.bt+' = '+r3.wt+' ms.',show:s,tbl:true});
+  // 4: jumlah penyelaan
+  s=pick();var pc=s.P.preemptions;
+  o=mkOpts(pc,[pc+1,pc-1,pc+2,pc-2,0]);
+  qs.push({txt:'Pada Soal '+s.k+' (priority preemptive), berapa kali proses disela sebelum selesai?',opts:o.opts,a:o.a,why:'Penyelaan terjadi bila sebuah blok proses berakhir sebelum prosesnya selesai. Pada Gantt chart ada '+pc+' blok seperti itu (ditandai garis merah).',show:s,tbl:true});
+  // 5: rata-rata WT
+  s=pick();var aw=s.P.avg.wt;
+  o=mkOpts(aw,[s.N.avg.wt,r2(aw+1),r2(aw-1.5),r2(aw+2.25)],function(x){return fmt(x)+' ms'});
+  qs.push({txt:'Berapa rata-rata WT Soal '+s.k+' pada priority preemptive?',opts:o.opts,a:o.a,why:'Jumlahkan WT semua proses ('+s.P.res.map(function(r){return r.wt}).join(' + ')+') lalu bagi '+s.P.res.length+' = '+fmt(aw)+' ms.',show:s,tbl:true});
+  shuffle(CQ.map(function(_,i){return i})).slice(0,5).forEach(function(i){
+    var c=CQ[i],idx=shuffle([0,1,2,3]),opts=idx.map(function(j){return c[1][j]});
+    qs.push({txt:c[0],opts:opts,a:idx.indexOf(c[2]),why:c[3]});
+  });
+  return shuffle(qs);
+}
+var QZ={list:genQuiz(),i:0,sc:0,ans:null,wrong:[],done:false};
+function quizRender(){
+  var box=$('#quizBox'),n=QZ.list.length;
+  if(QZ.i>=n){
+    var pct=QZ.sc/n*100;
+    var h='<div class="stack"><span class="eyebrow">Hasil akhir</span><div class="scorebox">'+QZ.sc+' / '+n+'</div><p>'+(pct>=90?'Sangat baik. Kamu siap menjelaskan priority scheduling preemptive kepada orang lain.':pct>=70?'Baik. Beberapa detail masih bisa diperkuat.':'Masih ada bagian yang perlu diulang. Coba kembali ke simulator dan mode "Kamu jadi scheduler".')+'</p>';
+    if(QZ.wrong.length){h+='<h3>Yang perlu ditinjau</h3><ul class="prose" style="margin:0;padding-left:1.2em">'+QZ.wrong.map(function(w){return '<li><b>'+w.txt+'</b><br><span class="muted">'+w.why+'</span></li>'}).join('')+'</ul>'}
+    h+='<div class="row"><button class="btn" id="qzAgain">Ulangi dengan soal baru</button></div></div>';
+    box.innerHTML=h;$('#qzAgain').onclick=function(){QZ={list:genQuiz(),i:0,sc:0,ans:null,wrong:[],done:false};quizRender()};return;
+  }
+  var q=QZ.list[QZ.i],h='<div class="row" style="justify-content:space-between"><span class="eyebrow">Soal '+(QZ.i+1)+' dari '+n+'</span><span class="eyebrow">Benar: '+QZ.sc+'</span></div><div class="prog" style="margin-block:8px 6px"><i style="width:'+(QZ.i/n*100)+'%"></i></div>';
+  h+='<p class="qtext">'+q.txt+'</p>';
+  if(q.tbl){
+    h+='<div class="tablewrap" style="margin-block:10px"><table><thead><tr><th>Proses</th>'+q.show.p.map(function(p,i){return '<th class="n">'+p.id+'</th>'}).join('')+'</tr></thead><tbody>'+
+      ['AT','BT','Prioritas'].map(function(l,k){return '<tr><td>'+l+'</td>'+q.show.p.map(function(p){return '<td class="n">'+[p.at,p.bt,p.pr][k]+'</td>'}).join('')+'</tr>'}).join('')+'</tbody></table></div>';
+    if(QZ.ans!==null)h+='<div class="gwrap" style="margin-bottom:6px">'+gantt(q.show.P,q.show.P.T)+'</div>';
+  }
+  h+=q.opts.map(function(o,i){
+    var cls='qopt'+(QZ.ans!==null?(i===q.a?' ok':(i===QZ.ans?' bad':'')):'');
+    return '<button type="button" class="'+cls+'" data-i="'+i+'"'+(QZ.ans!==null?' disabled':'')+'>'+o+'</button>';}).join('');
+  if(QZ.ans!==null){
+    var ok=QZ.ans===q.a;
+    h+='<div class="fb '+(ok?'ok':'bad')+'" style="margin-top:12px"><b>'+(ok?'Benar.':'Belum tepat.')+'</b> '+q.why+'</div><div class="row" style="margin-top:12px"><button class="btn" id="qzNext">'+(QZ.i+1>=n?'Lihat hasil':'Soal berikutnya')+'</button></div>';
+  }
+  box.innerHTML=h;
+  $$('.qopt',box).forEach(function(b){b.onclick=function(){QZ.ans=+b.getAttribute('data-i');if(QZ.ans===q.a)QZ.sc++;else QZ.wrong.push(q);quizRender()}});
+  var nx=$('#qzNext');if(nx){nx.onclick=function(){QZ.i++;QZ.ans=null;quizRender()};nx.focus({preventScroll:true})}
+}
+quizRender();
+
+/* ===== Router: satu halaman tampil sekali ===== */
+(function(){
+  var views=$$('.view'),side=$('#side'),scrim=$('#scrim'),btn=$('#menuBtn');
+  function drawer(open){side.classList.toggle('open',open);scrim.classList.toggle('open',open);btn.setAttribute('aria-expanded',open)}
+  btn.onclick=function(){drawer(!side.classList.contains('open'))};
+  scrim.onclick=function(){drawer(false)};
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')drawer(false)});
+  // pager
+  ORDER.forEach(function(o,i){
+    if(o.id==='beranda')return;
+    var v=$('#v-'+o.id),p=ORDER[i-1],n=ORDER[i+1];
+    var h='<div class="pager"><a href="#'+p.id+'"><small>Sebelumnya</small><b>'+p.t+'</b></a>'+(n?'<a class="nx" href="#'+n.id+'"><small>Berikutnya</small><b>'+n.t+'</b></a>':'')+'</div>';
+    v.insertAdjacentHTML('beforeend',h);
+  });
+  function show(id){
+    var o=ORDER.filter(function(x){return x.id===id})[0];if(!o){id='beranda';o=ORDER[0]}
+    views.forEach(function(v){v.hidden=v.getAttribute('data-view')!==id});
+    $$('.ni').forEach(function(a){if(a.getAttribute('data-view')===id)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+    var isHome=o.id==='beranda';
+    $('#crGroup').hidden=isHome;
+    $('#crSep').hidden=isHome;
+    $('#crGroup').textContent=o.g;$('#crTitle').textContent=o.t;
+    if(id!=='lab')pause();
+    var cur=$('#v-'+id);cur.setAttribute('tabindex','-1');
+    window.scrollTo(0,0);try{cur.focus({preventScroll:true})}catch(e){}
+    drawer(false);
+  }
+  if(window.innerWidth<=900){$('#edBox').open=false;$('#cmBox').open=false}
+  window.addEventListener('hashchange',function(){show(location.hash.slice(1))});
+  show(location.hash.slice(1)||'beranda');
+})();
+
+/* ===== Pengalih tema Terang / Gelap ===== */
+(function(){
+  var btn=$('#themeBtn'), root=document.documentElement;
+  function sysDark(){try{return window.matchMedia('(prefers-color-scheme:dark)').matches}catch(e){return false}}
+  function currentTheme(){
+    var attr=root.getAttribute('data-theme');
+    if(attr==='light'||attr==='dark')return attr;
+    return sysDark()?'dark':'light';
+  }
+  function paint(){
+    var th=currentTheme(), isDark=th==='dark';
+    var ic=isDark
+      ?'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>'
+      :'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>';
+    btn.innerHTML=ic+'<span><span class="theme-prefix">Mode </span>'+(isDark?'terang':'gelap')+'</span>';
+    btn.setAttribute('aria-pressed',String(isDark));
+  }
+  try{
+    var saved=localStorage.getItem('pslab-theme');
+    if(saved==='light'||saved==='dark')root.setAttribute('data-theme',saved);
+  }catch(e){}
+  btn.onclick=function(){
+    var next=currentTheme()==='dark'?'light':'dark';
+    root.setAttribute('data-theme',next);
+    try{localStorage.setItem('pslab-theme',next)}catch(e){}
+    paint();
+  };
+  paint();
+})();
+</script>
+
+</body></html>
